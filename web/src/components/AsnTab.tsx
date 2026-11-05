@@ -5,7 +5,7 @@ import type { CsvCell } from '../lib/csv'
 import { fmtInt } from '../lib/format'
 import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import { parseAsn } from '../lib/urlState'
-import { AsnLink, CsvButton, IxLink, NotStated, SectionHead } from './common'
+import { AsnLink, CsvButton, IxLink, NotStated, SectionHead, ScrollBox } from './common'
 
 const cellText = (v: string) => (v === NOT_STATED ? <NotStated /> : v)
 
@@ -30,7 +30,7 @@ function NewReachList({ view, ix, nets }: { view: AsnIxView; ix: IxDetail; nets:
         />
       </div>
       {open && (
-        <div className="table-scroll reach-scroll">
+        <ScrollBox className="reach-scroll">
           <table className="grid">
             <thead>
               <tr>
@@ -55,7 +55,7 @@ function NewReachList({ view, ix, nets }: { view: AsnIxView; ix: IxDetail; nets:
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       )}
     </div>
   )
@@ -137,7 +137,7 @@ export function AsnTab({
             <strong>Already shared</strong>: IX members you already meet at one of your current IXs.{' '}
             <strong>New reach</strong>: members you meet nowhere today. Matched by ASN.
           </p>
-          <div className="table-scroll">
+          <ScrollBox>
             <table className="grid">
               <thead>
                 <tr>
@@ -184,7 +184,7 @@ export function AsnTab({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollBox>
           {view.perIx.map((v, i) =>
             v.newReach.length > 0 ? <NewReachList key={v.ixId} view={v} ix={ixs[i]} nets={nets} /> : null,
           )}

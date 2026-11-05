@@ -451,6 +451,21 @@ th.num {
 }
 
 /* Tables: scroll inside their container, never the page. */
+.scroll-wrap {
+  position: relative;
+}
+.scroll-wrap.more-right::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 32px;
+  pointer-events: none;
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(to right, transparent, var(--bg));
+  z-index: 3;
+}
 .table-scroll {
   overflow-x: auto;
   max-width: 100%;
@@ -520,6 +535,65 @@ table.grid {
 }
 .grid tbody tr.group-row:hover > * {
   background: var(--surface);
+}
+.matrix td,
+.members td.num {
+  white-space: nowrap;
+}
+.ix-head {
+  display: inline-block;
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.overview .ix-head {
+  max-width: 100%;
+}
+/* Members table: ASN and Name stay in view while the IX columns scroll. */
+.members .pin-asn,
+.members .pin-name {
+  position: sticky;
+  background: var(--bg);
+  z-index: 1;
+}
+.members thead .pin-asn,
+.members thead .pin-name {
+  background: var(--surface);
+  z-index: 2;
+}
+.members .pin-asn {
+  left: 0;
+  box-sizing: border-box;
+  width: 80px;
+  min-width: 80px;
+}
+.members .pin-name {
+  left: 80px;
+  box-shadow: inset -1px 0 0 var(--border);
+}
+.members td.pin-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Edge line on pinned columns so scrolled cells don't appear to run into them. */
+.grid .sticky-col {
+  box-shadow: inset -1px 0 0 var(--border);
+}
+@media (max-width: 600px) {
+  .members td.pin-name {
+    max-width: 110px;
+  }
+  .overview th.sticky-col {
+    width: 130px;
+    white-space: normal;
+  }
+  .matrix .sticky-col .ix-head {
+    max-width: 8em;
+  }
 }
 .matrix td.diag {
   background: var(--surface-2);

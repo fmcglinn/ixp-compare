@@ -20,7 +20,7 @@ import type { CsvCell } from '../lib/csv'
 import { fmtInt, fmtSpeed } from '../lib/format'
 import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import type { IxPresence, PresenceRow } from '../lib/overlap'
-import { AsnLink, CsvButton, NotStated, SectionHead } from './common'
+import { AsnLink, CsvButton, IxHead, NotStated, ScrollBox, SectionHead } from './common'
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -64,13 +64,14 @@ function buildColumns(ixs: IxDetail[], showPresent: boolean): ColumnDef<typeof f
     helper.accessor('asn', {
       header: 'ASN',
       cell: (c) => <AsnLink asn={c.getValue()} />,
-      meta: { numeric: true },
+      meta: { numeric: true, pin: 'pin-asn' },
     }),
     helper.accessor((r) => r.name ?? '', {
       id: 'name',
       header: 'Name',
       sortFn: 'text',
       cell: (c) => (c.row.original.name === null ? <span className="muted">Loading…</span> : c.getValue()),
+      meta: { pin: 'pin-name' },
     }),
     helper.accessor((r) => r.type ?? '', {
       id: 'type',
@@ -88,7 +89,7 @@ function buildColumns(ixs: IxDetail[], showPresent: boolean): ColumnDef<typeof f
     ...ixs.map((ix) =>
       helper.accessor((r) => r.perIx.get(ix.id)?.totalSpeed, {
         id: `ix-${ix.id}`,
-        header: ix.name,
+        header: () => <IxHead name={ix.name}>{ix.name}</IxHead>,
         sortUndefined: 'last',
         sortDescFirst: true,
         cell: (c) => {
@@ -246,6 +247,17 @@ function PresenceSummary({
   )
 }
 
+interface ColMeta {
+  numeric?: boolean
+  /** Sticky-left class: ASN and Name stay in view while the IX columns scroll (see index.css). */
+  pin?: 'pin-asn' | 'pin-name'
+}
+
+function cellClass(meta: unknown): string | undefined {
+  const m = (meta ?? {}) as ColMeta
+  return [m.numeric && 'num', m.pin].filter(Boolean).join(' ') || undefined
+}
+
 const sortMark = { asc: ' ▲', desc: ' ▼' } as const
 
 export function PresenceTable({
@@ -363,19 +375,19 @@ export function PresenceTable({
         Per-IX cells: number of ports × their combined speed. Type and policy are as each network
         states in PeeringDB.
       </p>
-      <div className="table-scroll">
-        <table className="grid">
+      <ScrollBox>
+        <table className="grid members">
           <thead>
             {table.getHeaderGroups().map((g) => (
               <tr key={g.id}>
                 {g.headers.map((h) => {
                   const sorted = h.column.getIsSorted()
-                  const numeric = (h.column.columnDef.meta as { numeric?: boolean } | undefined)?.numeric
+                  const cls = cellClass(h.column.columnDef.meta)
                   return (
                     <th
                       key={h.id}
                       scope="col"
-                      className={numeric ? 'num' : undefined}
+                      className={cls}
                       aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}
                     >
                       <button type="button" className="th-sort" onClick={h.column.getToggleSortingHandler()}>
@@ -392,9 +404,10 @@ export function PresenceTable({
             {table.getRowModel().rows.map((row) => (
               <tr key={row.id}>
                 {row.getAllCells().map((cell) => {
-                  const numeric = (cell.column.columnDef.meta as { numeric?: boolean } | undefined)?.numeric
+                  const cls = cellClass(cell.column.columnDef.meta)
+                  const pinnedName = cell.column.id === 'name' ? cell.row.original.name ?? undefined : undefined
                   return (
-                    <td key={cell.id} className={numeric ? 'num' : undefined}>
+                    <td key={cell.id} className={cls} title={pinnedName}>
                       <table.FlexRender cell={cell} />
                     </td>
                   )
@@ -410,7 +423,7 @@ export function PresenceTable({
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
       <div className="pager">
         <button type="button" className="btn btn-small" onClick={() => table.firstPage()} disabled={!table.getCanPreviousPage()}>
           «

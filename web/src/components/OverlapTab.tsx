@@ -3,7 +3,7 @@ import type { IxDetail, NetsFile } from '../data/types'
 import type { Resource } from '../data/load'
 import { fmtInt, fmtPct } from '../lib/format'
 import { computeOverlap } from '../lib/overlap'
-import { CsvButton, ErrorBox, IxLink, SectionHead } from './common'
+import { CsvButton, ErrorBox, IxLink, SectionHead, IxHead, ScrollBox } from './common'
 import { PresenceTable } from './PresenceTable'
 
 export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<NetsFile> }) {
@@ -61,7 +61,7 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
           <p className="note">
             Networks on both the row IX and the column IX, and that as a % of the row IX's members.
           </p>
-          <div className="table-scroll">
+          <ScrollBox>
             <table className="grid matrix">
               <thead>
                 <tr>
@@ -70,7 +70,9 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
                   </th>
                   {ids.map((id) => (
                     <th key={id} scope="col" className="num">
-                      <IxLink id={id}>{name(id)}</IxLink>
+                      <IxHead name={name(id)}>
+                        <IxLink id={id}>{name(id)}</IxLink>
+                      </IxHead>
                     </th>
                   ))}
                 </tr>
@@ -79,7 +81,9 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
                 {ids.map((id, i) => (
                   <tr key={id}>
                     <th scope="row" className="sticky-col">
-                      <IxLink id={id}>{name(id)}</IxLink>
+                      <IxHead name={name(id)}>
+                        <IxLink id={id}>{name(id)}</IxLink>
+                      </IxHead>
                     </th>
                     {ids.map((col, j) =>
                       i === j ? (
@@ -96,7 +100,7 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollBox>
         </>
       )}
 

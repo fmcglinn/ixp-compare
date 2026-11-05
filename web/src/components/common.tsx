@@ -1,7 +1,45 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CsvCell } from '../lib/csv'
 import { csvFilename, exportCsv, pdbAsnUrl, pdbIxUrl, safeHref } from '../lib/format'
 import { NOT_STATED } from '../lib/metrics'
+
+/**
+ * Horizontal scroller for wide tables. Shows a fade on the right edge while more columns are
+ * hidden that way (macOS hides scrollbars, so the cut-off is otherwise the only clue).
+ */
+export function ScrollBox({ className, children }: { className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [moreRight, setMoreRight] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const update = () => setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = new ResizeObserver(update) // also fires once on observe
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro.disconnect()
+    }
+  }, [])
+  return (
+    <div className={`scroll-wrap${moreRight ? ' more-right' : ''}`}>
+      <div ref={ref} className={`table-scroll${className ? ` ${className}` : ''}`}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** IX name in a column header: capped width, full name on hover. */
+export function IxHead({ children, name }: { children: ReactNode; name: string }) {
+  return (
+    <span className="ix-head" title={name}>
+      {children}
+    </span>
+  )
+}
 
 export function NotStated() {
   return <span className="not-stated">{NOT_STATED}</span>

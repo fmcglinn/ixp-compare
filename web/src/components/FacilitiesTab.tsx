@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { IxDetail, IxFacility } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { fmtInt, stated } from '../lib/format'
-import { CsvButton, IxLink, SectionHead, Stated } from './common'
+import { CsvButton, IxLink, SectionHead, Stated, ScrollBox } from './common'
 
 interface SharedFac {
   fac: IxFacility
@@ -85,7 +85,7 @@ export function FacilitiesTab({ ixs }: { ixs: IxDetail[] }) {
       ) : shared.length === 0 ? (
         <p className="note">No facility (by PeeringDB facility id) is listed by more than one selected IX.</p>
       ) : (
-        <div className="table-scroll">
+        <ScrollBox>
           <table className="grid fac">
             <thead>
               <tr>
@@ -105,7 +105,7 @@ export function FacilitiesTab({ ixs }: { ixs: IxDetail[] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       )}
 
       {ixs.map((ix) => (
@@ -117,7 +117,7 @@ export function FacilitiesTab({ ixs }: { ixs: IxDetail[] }) {
           {ix.facilities.length === 0 ? (
             <p className="note">No facilities listed in PeeringDB.</p>
           ) : (
-            <div className="table-scroll">
+            <ScrollBox>
               <table className="grid fac">
                 <thead>
                   <tr>
@@ -135,7 +135,7 @@ export function FacilitiesTab({ ixs }: { ixs: IxDetail[] }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollBox>
           )}
         </div>
       ))}

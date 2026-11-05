@@ -3,7 +3,7 @@ import type { IxDetail, IxLan } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { fmtDate, fmtInt, fmtPct, fmtSpeed, stated } from '../lib/format'
 import { ixMetrics, NOT_STATED, type IxMetrics } from '../lib/metrics'
-import { CsvButton, IxLink, NotStated, SectionHead, Stated, UrlValue } from './common'
+import { CsvButton, IxLink, NotStated, SectionHead, Stated, UrlValue, IxHead, ScrollBox } from './common'
 
 interface Row {
   label: string
@@ -128,7 +128,7 @@ export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
         Ports count every PeeringDB port record, operational or not. Member percentages are over
         distinct ASNs.
       </p>
-      <div className="table-scroll">
+      <ScrollBox>
         <table className="grid overview" style={{ minWidth: 200 + ixs.length * 180 }}>
           <thead>
             <tr>
@@ -137,7 +137,9 @@ export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
               </th>
               {ixs.map((ix) => (
                 <th scope="col" key={ix.id}>
-                  <IxLink id={ix.id}>{ix.name}</IxLink>
+                  <IxHead name={ix.name}>
+                    <IxLink id={ix.id}>{ix.name}</IxLink>
+                  </IxHead>
                 </th>
               ))}
             </tr>
@@ -166,7 +168,7 @@ export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </section>
   )
 }
