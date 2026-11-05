@@ -1016,20 +1016,10 @@ table.fac td {
   display: flex;
   flex-direction: column;
   width: 36px;
-  padding: 0;
-  border: 0;
   border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
 }
-.upset-col:hover,
-.upset-col:focus-visible {
+.upset-col:hover {
   background: var(--surface-2);
-}
-.upset-col.active {
-  background: var(--highlight);
 }
 .upset-bar-area {
   display: flex;

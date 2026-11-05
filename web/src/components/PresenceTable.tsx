@@ -261,20 +261,16 @@ function cellClass(meta: unknown): string | undefined {
 
 const sortMark = { asc: ' ▲', desc: ' ▼' } as const
 
-/** The presence filter is controlled by the parent, so other views (the UpSet plot) can set it. */
 export function PresenceTable({
   ixs,
   rows,
   nets,
-  sel,
-  onSelChange,
 }: {
   ixs: IxDetail[]
   rows: PresenceRow[]
   nets: NetsFile | null
-  sel: PresenceFilter
-  onSelChange: (sel: PresenceFilter) => void
 }) {
+  const [sel, onSelChange] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
   const [text, setText] = useState('')
   const { at: atSel, notAt: notAtSel } = sel
   const [sorting, setSorting] = useState<SortingState>([])
@@ -296,7 +292,7 @@ export function PresenceTable({
     () => buildColumns(ixs, ordKey.split(',').map(Number), showPresent),
     [ixs, ordKey, showPresent],
   )
-  // Whoever changed the filter (menu, Clear, or the UpSet plot): back to page 1, and drop a
+  // Whenever the filter changes (menu or Clear): back to page 1, and drop a
   // "Present" sort once that column is hidden. Adjusted during render, not in an effect.
   const selKey = `${[...filter.at].join(',')}|${[...filter.notAt].join(',')}`
   const [seenSel, setSeenSel] = useState(selKey)

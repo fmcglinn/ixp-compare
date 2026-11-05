@@ -19,24 +19,19 @@ export interface UpsetIx {
 
 /**
  * UpSet plot: one column per exact intersection (bar = networks on exactly those IXs, dots below
- * = which IXs). Clicking a column selects it; `selected` is the column's IX ids when it is active.
+ * = which IXs). Hover a column for its count and IXs.
  */
 export function UpsetPlot({
   ixs,
   sets,
-  selected,
-  onSelect,
 }: {
   ixs: UpsetIx[]
   sets: Intersection[]
-  selected: number[] | null
-  onSelect: (ixIds: number[] | null) => void
 }) {
   const [showAll, setShowAll] = useState(false)
   const shown = showAll ? sets : sets.slice(0, TOP)
   const maxCount = Math.max(1, ...sets.map((s) => s.count))
   const maxMembers = Math.max(1, ...ixs.map((ix) => ix.members))
-  const selKey = selected?.join(',') ?? null
   const label = (ids: number[]) => {
     const names = ixs.filter((ix) => ids.includes(ix.id)).map((ix) => ix.name)
     return ids.length === ixs.length ? `All ${ixs.length}` : `${names.join(' + ')} only`
@@ -60,20 +55,17 @@ export function UpsetPlot({
         <ul className="upset-cols" aria-label="Exact overlaps">
           {shown.map((s) => {
             const key = s.ixIds.join(',')
-            const active = key === selKey
             const rows = ixs.map((ix) => s.ixIds.includes(ix.id))
             const first = rows.indexOf(true)
             const last = rows.lastIndexOf(true)
             const h = Math.max(2, Math.round((s.count / maxCount) * (BAR_H - 18)))
             return (
               <li key={key}>
-                <button
-                  type="button"
-                  className={active ? 'upset-col active' : 'upset-col'}
-                  aria-pressed={active}
+                <div
+                  className="upset-col"
+                  role="img"
                   aria-label={`${label(s.ixIds)}: ${networks(s.count)}`}
-                  title={`${label(s.ixIds)}: ${networks(s.count)}. Click to list them below.`}
-                  onClick={() => onSelect(active ? null : s.ixIds)}
+                  title={`${label(s.ixIds)}: ${networks(s.count)}`}
                 >
                   <span className="upset-bar-area" style={{ height: BAR_H }}>
                     <span className="upset-count num">{fmtInt(s.count)}</span>
@@ -93,7 +85,7 @@ export function UpsetPlot({
                       />
                     </span>
                   ))}
-                </button>
+                </div>
               </li>
             )
           })}

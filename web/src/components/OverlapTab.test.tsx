@@ -62,21 +62,14 @@ describe('OverlapTab', () => {
     expect(shown()).toBe('4 shown')
   })
 
-  test('clicking an UpSet column filters the member table to exactly that combination', () => {
+  test('UpSet columns count each network once, under its exact set of IXs', () => {
     const c = makeIx(3, [port(65001), port(65002), port(65004)])
     render(<OverlapTab ixs={[a, b, c]} nets={nets} />)
-    const shown = () => screen.getByText(/shown$/).textContent
     // 65001: all three · 65002: IX1+IX3 · 65003: IX2 · 65004: IX3
-    const col = screen.getByRole('button', { name: 'IX1 + IX3 only: 1 network' })
-    fireEvent.click(col)
-    expect(col).toHaveAttribute('aria-pressed', 'true')
-    expect(shown()).toBe('1 shown')
-    expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
-    expect(screen.getByText(/^Member at/)).toHaveTextContent('Member at IX1, IX3')
-    // clicking it again clears the filter
-    fireEvent.click(col)
-    expect(col).toHaveAttribute('aria-pressed', 'false')
-    expect(shown()).toBe('4 shown')
-    expect(screen.getByRole('button', { name: 'All 3: 1 network' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'All 3: 1 network' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX1 + IX3 only: 1 network' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX2 only: 1 network' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX3 only: 1 network' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /only:/ })).toBeNull()
   })
 })
