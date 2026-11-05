@@ -13,7 +13,7 @@ import {
 import { sharedKeyOrder } from '../lib/compositionOrder'
 import { CsvButton, IxLink, NotStated, SectionHead } from './common'
 import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
-import { useIxOrdinal } from './ixOrder'
+import { useIxOrdinal } from '../lib/ixOrderContext'
 import { SpeedMix, type MixRow } from './SpeedMix'
 
 const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
@@ -22,6 +22,8 @@ const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
   { field: 's', title: 'Geographic scope', pdb: 'info_scope' },
   { field: 'tr', title: 'Traffic level', pdb: 'info_traffic' },
 ]
+
+const MIX_MIN_PCT = 5
 
 const keyLabel = (k: string) => (k === NOT_STATED ? <NotStated /> : k)
 
@@ -95,22 +97,24 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
     return groups
   })()
 
-  // The mix bar always groups rare speeds, whatever the list below shows, so shades stay few.
-  const mixKeys = [...speeds.main.map(String), ...(speeds.other.length > 0 ? ['other'] : [])]
+  // The mix bar keeps only speeds at 5%+ of ports somewhere, so its shades stay few enough to
+  // tell apart; the rest are "Other". The list below has its own 1% grouping and toggle.
+  const mix = splitSpeeds(speeds.dists, MIX_MIN_PCT)
+  const mixKeys = [...mix.main.map(String), ...(mix.other.length > 0 ? ['other'] : [])]
   const mixLabels = new Map<string, string>([
-    ...speeds.main.map((s) => [String(s), speedLabel(s)] as [string, string]),
-    ['other', `Other (${fmtInt(speeds.other.length)} speeds)`],
+    ...mix.main.map((s) => [String(s), speedLabel(s)] as [string, string]),
+    ['other', `Other (${fmtInt(mix.other.length)} speeds)`],
   ])
   const mixRows: MixRow[] = ixs.map((ix, i) => {
     const d = speeds.dists[i]
-    const rest = d.filter((b) => speeds.other.includes(b.speedMbps))
+    const rest = d.filter((b) => mix.other.includes(b.speedMbps))
     return {
       ixId: ix.id,
       ordinal: ordOf(ix.id),
       name: ix.name,
       segments: [
         ...d
-          .filter((b) => speeds.main.includes(b.speedMbps))
+          .filter((b) => mix.main.includes(b.speedMbps))
           .map((b) => ({ key: String(b.speedMbps), label: speedLabel(b.speedMbps), count: b.count, pct: b.pct })),
         {
           key: 'other',
@@ -181,6 +185,9 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
           )}
         </p>
         <SpeedMix keys={mixKeys} labels={mixLabels} rows={mixRows} />
+        {mix.other.length > 0 && (
+          <p className="note">The bar above groups speeds under {MIX_MIN_PCT}% of ports at every IX as “Other”.</p>
+        )}
         <GroupedBars groups={speedGroups} label="Port speed by IX" />
       </div>
     </section>

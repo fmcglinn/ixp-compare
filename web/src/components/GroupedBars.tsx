@@ -20,8 +20,10 @@ export interface BarGroup {
   bars: GroupedBar[]
 }
 
-/** One row group per value, one bar per IX inside it, all on the same 0-100% scale. */
+/** One row group per value, one bar per IX inside it, all on one scale: the longest bar is the
+ *  largest share in the chart, so small differences stay visible. The % is always printed. */
 export function GroupedBars({ groups, label }: { groups: BarGroup[]; label?: string }) {
+  const max = Math.max(0, ...groups.flatMap((g) => g.bars.map((b) => b.pct)))
   return (
     <ul className="gbars" aria-label={label}>
       {groups.map((g) => (
@@ -38,7 +40,7 @@ export function GroupedBars({ groups, label }: { groups: BarGroup[]; label?: str
                   <span className="bar-track" aria-hidden="true">
                     <span
                       className="bar-fill"
-                      style={{ width: `${Math.min(b.pct, 100)}%`, background: ixColor(b.ordinal) }}
+                      style={{ width: `${max === 0 ? 0 : (b.pct / max) * 100}%`, background: ixColor(b.ordinal) }}
                     />
                   </span>
                   <span className="bar-value num" aria-hidden="true">
