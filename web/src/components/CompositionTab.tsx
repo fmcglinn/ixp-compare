@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import type { IxDetail, NetsFile } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { fmtInt } from '../lib/format'
@@ -12,6 +12,8 @@ import {
 } from '../lib/metrics'
 import { sharedKeyOrder } from '../lib/compositionOrder'
 import { CsvButton, IxLink, NotStated, SectionHead } from './common'
+import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
+import { useIxOrdinal } from './ixOrder'
 
 const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
   { field: 't', title: 'Network type', pdb: 'info_types' },
@@ -20,35 +22,11 @@ const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
   { field: 'tr', title: 'Traffic level', pdb: 'info_traffic' },
 ]
 
-interface Bar {
-  key: string
-  label: ReactNode
-  count: number
-  pct: number
-}
-
-function BarChart({ bars }: { bars: Bar[] }) {
-  return (
-    <ul className="bars">
-      {bars.map((b) => (
-        <li key={b.key} className="bar-row">
-          <span className="bar-label">{b.label}</span>
-          <span className="bar-track" aria-hidden="true">
-            <span className="bar-fill" style={{ width: `${Math.min(b.pct, 100)}%` }} />
-          </span>
-          <span className="bar-value num">
-            {fmtInt(b.count)} <span className="muted">{b.pct.toFixed(1)}%</span>
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 const keyLabel = (k: string) => (k === NOT_STATED ? <NotStated /> : k)
 
 export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile }) {
   const ids = ixs.map((ix) => ix.id)
+  const ordOf = useIxOrdinal(ixs)
   const data = useMemo(
     () =>
       FIELDS.map((f) => {
@@ -85,6 +63,37 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
     ]),
   ]
 
+  const speedGroups: BarGroup[] = (() => {
+    const bar = (s: number) =>
+      ixs.map((ix, i) => {
+        const b = speeds.dists[i].find((x) => x.speedMbps === s)
+        return { ixId: ix.id, ordinal: ordOf(ix.id), name: ix.name, count: b?.count ?? 0, pct: b?.pct ?? 0 }
+      })
+    const groups: BarGroup[] = (allSpeeds ? speeds.all : speeds.main).map((s) => ({
+      key: String(s),
+      label: speedLabel(s),
+      text: speedLabel(s),
+      bars: bar(s),
+    }))
+    if (!allSpeeds && speeds.other.length > 0) {
+      const rest = speeds.other.map(bar)
+      const text = `Other (${fmtInt(speeds.other.length)} speeds)`
+      groups.push({
+        key: 'other',
+        label: <span className="muted">{text}</span>,
+        text,
+        bars: ixs.map((ix, i) => ({
+          ixId: ix.id,
+          ordinal: ordOf(ix.id),
+          name: ix.name,
+          count: rest.reduce((n, r) => n + r[i].count, 0),
+          pct: rest.reduce((n, r) => n + r[i].pct, 0),
+        })),
+      })
+    }
+    return groups
+  })()
+
   return (
     <section>
       <SectionHead title="Composition">
@@ -99,6 +108,14 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         Member networks (distinct ASNs), by what each network states about itself in PeeringDB. Empty
         fields count as “Not stated”.
       </p>
+      <IxLegend
+        items={ixs.map((ix, i) => ({
+          ixId: ix.id,
+          ordinal: ordOf(ix.id),
+          name: <IxLink id={ix.id}>{ix.name}</IxLink>,
+          base: `${fmtInt(data[0]?.comps[i].base ?? 0)} networks · ${fmtInt(ix.members.length)} ports`,
+        }))}
+      />
 
       {data.map((f) => (
         <div key={f.field} className="comp-field">
@@ -106,24 +123,19 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
           {f.comps[0]?.multiValued && (
             <p className="note">Networks can list several types, so totals can exceed 100%.</p>
           )}
-          <div className="comp-grid">
-            {ixs.map((ix, i) => {
-              const c = f.comps[i]
-              const bars = f.order.map((key) => {
-                const e = c.entries.find((x) => x.key === key)
-                return { key, label: keyLabel(key), count: e?.count ?? 0, pct: e?.pct ?? 0 }
-              })
-              return (
-                <div key={ix.id} className="comp-col">
-                  <div className="comp-head">
-                    <IxLink id={ix.id}>{ix.name}</IxLink>{' '}
-                    <span className="muted small num">n = {fmtInt(c.base)}</span>
-                  </div>
-                  <BarChart bars={bars} />
-                </div>
-              )
-            })}
-          </div>
+          <GroupedBars
+            groups={f.order.map(
+              (key): BarGroup => ({
+                key,
+                label: keyLabel(key),
+                text: key,
+                bars: ixs.map((ix, i) => {
+                  const e = f.comps[i].entries.find((x) => x.key === key)
+                  return { ixId: ix.id, ordinal: ordOf(ix.id), name: ix.name, count: e?.count ?? 0, pct: e?.pct ?? 0 }
+                }),
+              }),
+            )}
+          />
         </div>
       ))}
 
@@ -140,34 +152,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             </button>
           )}
         </p>
-        <div className="comp-grid">
-          {ixs.map((ix, i) => {
-            const d = speeds.dists[i]
-            const bar = (s: number): Bar => {
-              const b = d.find((x) => x.speedMbps === s)
-              return { key: String(s), label: speedLabel(s), count: b?.count ?? 0, pct: b?.pct ?? 0 }
-            }
-            const bars = (allSpeeds ? speeds.all : speeds.main).map(bar)
-            if (!allSpeeds && speeds.other.length > 0) {
-              const rest = speeds.other.map(bar)
-              bars.push({
-                key: 'other',
-                label: <span className="muted">Other ({fmtInt(speeds.other.length)} speeds)</span>,
-                count: rest.reduce((n, b) => n + b.count, 0),
-                pct: rest.reduce((n, b) => n + b.pct, 0),
-              })
-            }
-            return (
-              <div key={ix.id} className="comp-col">
-                <div className="comp-head">
-                  <IxLink id={ix.id}>{ix.name}</IxLink>{' '}
-                  <span className="muted small num">{fmtInt(ix.members.length)} ports</span>
-                </div>
-                <BarChart bars={bars} />
-              </div>
-            )
-          })}
-        </div>
+        <GroupedBars groups={speedGroups} />
       </div>
     </section>
   )

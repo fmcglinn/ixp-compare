@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
-import { makeIx, port } from '../lib/testFixtures'
+import { makeIx, net, port } from '../lib/testFixtures'
 import { CompositionTab } from './CompositionTab'
 
 // 200 ports: 198 at 1000, 1 at 1024 (0.5%), 1 at 2048 (0.5%).
@@ -22,5 +22,25 @@ describe('CompositionTab port speed', () => {
     expect(screen.getByText('2,048 Mbps')).toBeInTheDocument()
     expect(screen.getAllByText('1 Gbps')).toHaveLength(1)
     expect(screen.queryByText(/^Other/)).toBeNull()
+  })
+})
+
+describe('CompositionTab grouped bars', () => {
+  test('each value has one bar per IX, labelled with IX, count and share of that IX', () => {
+    const a = makeIx(1, [port(65001), port(65002)])
+    const b = makeIx(2, [port(65001), port(65003), port(65004), port(65005)])
+    const nets = {
+      '65001': net([1, 2], { p: 'Open' }),
+      '65002': net([1], { p: 'Selective' }),
+      '65003': net([2], { p: 'Open' }),
+      '65004': net([2], { p: 'Open' }),
+      '65005': net([2]),
+    }
+    render(<CompositionTab ixs={[a, b]} nets={nets} />)
+    expect(screen.getByLabelText('IX1, Open: 1 (50.0%)')).toBeInTheDocument()
+    expect(screen.getByLabelText('IX2, Open: 3 (75.0%)')).toBeInTheDocument()
+    // a value missing at one IX still gets a zero bar there, so rows line up
+    expect(screen.getByLabelText('IX2, Selective: 0 (0.0%)')).toBeInTheDocument()
+    expect(screen.getByLabelText('IX2, Not stated: 1 (25.0%)')).toBeInTheDocument()
   })
 })
