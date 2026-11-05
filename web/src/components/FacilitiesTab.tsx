@@ -86,7 +86,7 @@ export function FacilitiesTab({ ixs }: { ixs: IxDetail[] }) {
         <p className="note">No facility (by PeeringDB facility id) is listed by more than one selected IX.</p>
       ) : (
         <div className="table-scroll">
-          <table className="grid">
+          <table className="grid fac">
             <thead>
               <tr>
                 <th scope="col">Facility</th>
@@ -118,7 +118,7 @@ export function FacilitiesTab({ ixs }: { ixs: IxDetail[] }) {
             <p className="note">No facilities listed in PeeringDB.</p>
           ) : (
             <div className="table-scroll">
-              <table className="grid">
+              <table className="grid fac">
                 <thead>
                   <tr>
                     <th scope="col">Facility</th>

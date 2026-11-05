@@ -78,8 +78,10 @@ function App() {
   return (
     <div className="app">
       <header className="header">
-        <h1>IXP Compare</h1>
-        <span className="muted small">Compare Internet Exchanges using PeeringDB data</span>
+        <div className="header-title">
+          <h1>IXP Compare</h1>
+          <span className="muted small">Compare Internet Exchanges using PeeringDB data</span>
+        </div>
         <ThemeToggle />
       </header>
 

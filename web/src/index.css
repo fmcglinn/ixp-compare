@@ -11,7 +11,6 @@
   --error-bg: #fdecec;
   --error-fg: #9b1c1c;
   --highlight: #fff6d6;
-  --not-stated: #8a6d00;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   line-height: 1.5;
@@ -33,7 +32,6 @@
     --error-bg: #3a1717;
     --error-fg: #ffb4b4;
     --highlight: #2e2a14;
-    --not-stated: #d9b54a;
     color-scheme: dark;
   }
 }
@@ -51,7 +49,6 @@
   --error-bg: #3a1717;
   --error-fg: #ffb4b4;
   --highlight: #2e2a14;
-  --not-stated: #d9b54a;
   color-scheme: dark;
 }
 
@@ -74,6 +71,20 @@ body {
 a {
   color: var(--accent);
 }
+/* Dense tables: links are recognisable by colour; underline only on hover/focus. */
+.grid a,
+.comp-head a,
+h4 a {
+  text-decoration: none;
+}
+.grid a:hover,
+.grid a:focus-visible,
+.comp-head a:hover,
+.comp-head a:focus-visible,
+h4 a:hover,
+h4 a:focus-visible {
+  text-decoration: underline;
+}
 
 .app {
   max-width: 1400px;
@@ -84,10 +95,13 @@ a {
 
 .header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin-bottom: 8px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.header-title {
+  display: flex;
+  flex-direction: column;
 }
 .theme-toggle {
   margin-left: auto;
@@ -141,7 +155,7 @@ th.num {
   border-radius: 6px;
 }
 .not-stated {
-  color: var(--not-stated);
+  color: var(--muted);
   font-style: italic;
 }
 .status {
@@ -406,6 +420,9 @@ table.grid {
   position: sticky;
   top: 0;
 }
+.grid .num {
+  text-align: right;
+}
 .grid tbody tr:last-child > * {
   border-bottom: 0;
 }
@@ -558,4 +575,16 @@ ul.plain.inline {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 16px;
+}
+
+/* Facility tables share column widths so the per-IX tables line up. */
+table.fac {
+  table-layout: fixed;
+  min-width: 720px;
+}
+table.fac th:nth-child(1) { width: 34%; }
+table.fac th:nth-child(2) { width: 18%; }
+table.fac th:nth-child(3) { width: 26%; }
+table.fac td {
+  overflow-wrap: anywhere;
 }
