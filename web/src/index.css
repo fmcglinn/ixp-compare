@@ -562,6 +562,9 @@ th.num {
   z-index: 3;
 }
 .table-scroll {
+  /* Containing block for absolutely positioned bits inside (sr-only text), so they scroll
+     and clip with the table instead of widening the page. */
+  position: relative;
   overflow-x: auto;
   max-width: 100%;
   border: 1px solid var(--border);
