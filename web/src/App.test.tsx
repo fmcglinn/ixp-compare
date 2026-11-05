@@ -68,8 +68,9 @@ describe('App URL state', () => {
 
   test('footer shows data freshness and counts', async () => {
     render(<App />)
-    expect(await screen.findByText(/synced/)).toHaveTextContent(
-      'Data: PeeringDB, synced 2026-11-05 07:12:34, exported 2026-11-05T07:23:19+00:00.',
-    )
+    const freshness = await screen.findByText(/as of/)
+    expect(freshness.closest('span[title]')).toHaveTextContent('Data: PeeringDB · as of 5 Nov 2026, 07:12 UTC')
+    expect(freshness.closest('span[title]')).toHaveAttribute('title', 'Exported 5 Nov 2026, 07:23 UTC')
+    expect(screen.getByText('2 IXs · 3 networks · 0 facilities')).toBeInTheDocument()
   })
 })
