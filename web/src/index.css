@@ -606,3 +606,8 @@ table.fac th:nth-child(3) { width: 26%; }
 table.fac td {
   overflow-wrap: anywhere;
 }
+
+/* Overview columns are wide and one-value-per-IX: keep numbers next to their label. */
+.grid.overview td.num {
+  text-align: left;
+}
