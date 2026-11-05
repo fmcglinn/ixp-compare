@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { IxDetail, IxLan } from '../data/types'
 import type { CsvCell } from '../lib/csv'
-import { fmtInt, fmtPct, fmtSpeed, stated, yesNo } from '../lib/format'
+import { fmtInt, fmtPct, fmtSpeed, stated } from '../lib/format'
 import { ixMetrics, NOT_STATED, type IxMetrics } from '../lib/metrics'
 import { CsvButton, IxLink, NotStated, SectionHead, Stated, UrlValue } from './common'
 
@@ -33,14 +33,9 @@ function textOrNotStated(s: string): ReactNode {
   return s === NOT_STATED ? <NotStated /> : s
 }
 
-const protocols = (ix: IxDetail) =>
-  `Unicast IPv4: ${yesNo(ix.proto_unicast)} · Multicast: ${yesNo(ix.proto_multicast)} · IPv6: ${yesNo(ix.proto_ipv6)}`
-
 const place = (ix: IxDetail) => `${stated(ix.city)}, ${stated(ix.country)}`
 
-const mtu = (ix: IxDetail) => lanValues(ix, (l) => stated(l.mtu))
 const rsAsn = (ix: IxDetail) => lanValues(ix, (l) => stated(l.rs_asn, (a) => `AS${a}`))
-const dot1q = (ix: IxDetail) => lanValues(ix, (l) => yesNo(l.dot1q_support))
 const medianText = (m: IxMetrics) => (m.medianPortMbps === null ? 'n/a (no ports)' : fmtSpeed(m.medianPortMbps))
 
 const ROWS: Row[] = [
@@ -98,27 +93,7 @@ const ROWS: Row[] = [
     render: (_, m) => <List items={m.prefixesV6} />,
     csv: (_, m) => (m.prefixesV6.length ? m.prefixesV6.join(' ') : NOT_STATED),
   },
-  { label: 'MTU', numeric: true, render: (ix) => textOrNotStated(mtu(ix)), csv: mtu },
   { label: 'Route server ASN', render: (ix) => textOrNotStated(rsAsn(ix)), csv: rsAsn },
-  { label: '802.1Q support', render: (ix) => textOrNotStated(dot1q(ix)), csv: dot1q },
-  {
-    label: 'Service level',
-    render: (ix) => <Stated value={ix.service_level} />,
-    csv: (ix) => stated(ix.service_level),
-  },
-  { label: 'Terms', render: (ix) => <Stated value={ix.terms} />, csv: (ix) => stated(ix.terms) },
-  { label: 'Media', render: (ix) => <Stated value={ix.media} />, csv: (ix) => stated(ix.media) },
-  {
-    label: 'Protocols',
-    render: (ix) => (
-      <ul className="plain">
-        <li>Unicast IPv4: {yesNo(ix.proto_unicast)}</li>
-        <li>Multicast: {yesNo(ix.proto_multicast)}</li>
-        <li>IPv6: {yesNo(ix.proto_ipv6)}</li>
-      </ul>
-    ),
-    csv: protocols,
-  },
   { label: 'Website', render: (ix) => <UrlValue url={ix.website} />, csv: (ix) => stated(ix.website) },
   { label: 'Traffic stats', render: (ix) => <UrlValue url={ix.url_stats} />, csv: (ix) => stated(ix.url_stats) },
   { label: 'Created', numeric: true, render: (ix) => <Stated value={ix.created} />, csv: (ix) => stated(ix.created) },

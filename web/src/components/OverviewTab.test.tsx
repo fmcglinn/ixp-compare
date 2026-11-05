@@ -17,12 +17,7 @@ describe('OverviewTab', () => {
       'Region',
       'Organisation',
       'IPv4 prefixes',
-      'MTU',
       'Route server ASN',
-      '802.1Q support',
-      'Service level',
-      'Terms',
-      'Media',
       'Website',
       'Traffic stats',
       'Created',
@@ -31,7 +26,6 @@ describe('OverviewTab', () => {
       expect(rowCells(label)[0]).toHaveTextContent(/^Not stated$/)
     }
     expect(rowCells('City / country')[0]).toHaveTextContent('Not stated, Not stated')
-    expect(rowCells('Protocols')[0]).toHaveTextContent('Unicast IPv4: Not stated')
     for (const td of screen.getAllByRole('cell')) expect(td.textContent?.trim()).not.toBe('')
   })
 
@@ -45,19 +39,24 @@ describe('OverviewTab', () => {
           name: null,
           mtu: 9000,
           dot1q_support: false,
-          rs_asn: null,
+          rs_asn: 64500,
           arp_sponge: null,
           ixf_ixp_member_list_url_visible: null,
         },
       ],
     })
     render(<OverviewTab ixs={[ix]} />)
-    expect(rowCells('MTU')[0]).toHaveTextContent('9000')
-    expect(rowCells('Route server ASN')[0]).toHaveTextContent('Not stated')
-    expect(rowCells('802.1Q support')[0]).toHaveTextContent('No')
+    expect(rowCells('Route server ASN')[0]).toHaveTextContent('AS64500')
     const link = within(rowCells('Website')[0]).getByRole('link')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     expect(link).toHaveAttribute('target', '_blank')
     expect(rowCells('Total capacity')[0]).toHaveTextContent('100 Gbps')
+  })
+
+  test('hidden fields are not shown', () => {
+    render(<OverviewTab ixs={[makeIx(9, [port(65001)])]} />)
+    for (const label of ['MTU', '802.1Q support', 'Service level', 'Terms', 'Media', 'Protocols']) {
+      expect(screen.queryByRole('rowheader', { name: label })).toBeNull()
+    }
   })
 })
