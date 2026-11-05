@@ -79,7 +79,26 @@ export function AsnTab({
 
   return (
     <section>
-      <SectionHead title="My ASN" />
+      <SectionHead title="My ASN">
+        {view?.kind === 'ok' && (
+          <CsvButton
+            kind={`asn-${view.asn}`}
+            ixIds={ids}
+            headers={['IX id', 'IX', 'Already on it', 'Members', 'Already shared', 'New reach', 'New reach by policy']}
+            rows={() =>
+              view.perIx.map((v, i) => [
+                v.ixId,
+                ixs[i].name,
+                v.alreadyOnThisIx ? 'yes' : 'no',
+                v.members.length,
+                v.alreadyShared.length,
+                v.newReach.length,
+                v.newReachByPolicy.entries.map((e) => `${e.key}: ${e.count}`).join('; '),
+              ])
+            }
+          />
+        )}
+      </SectionHead>
       <div className="filters">
         <input
           className="input"
@@ -115,28 +134,9 @@ export function AsnTab({
             <span className="num">{fmtInt(view.peersReachable.size)}</span> networks there.
           </p>
           <p className="note">
-            “Already shared” = members of the IX that are also on at least one of your current IXs
-            (matched by ASN). “New reach” = members on none of them. Policy is self-reported in
-            PeeringDB.
+            <strong>Already shared</strong>: IX members you already meet at one of your current IXs.{' '}
+            <strong>New reach</strong>: members you meet nowhere today. Matched by ASN.
           </p>
-          <div className="section-tools">
-            <CsvButton
-              kind={`asn-${view.asn}`}
-              ixIds={ids}
-              headers={['IX id', 'IX', 'Already on it', 'Members', 'Already shared', 'New reach', 'New reach by policy']}
-              rows={() =>
-                view.perIx.map((v, i) => [
-                  v.ixId,
-                  ixs[i].name,
-                  v.alreadyOnThisIx ? 'yes' : 'no',
-                  v.members.length,
-                  v.alreadyShared.length,
-                  v.newReach.length,
-                  v.newReachByPolicy.entries.map((e) => `${e.key}: ${e.count}`).join('; '),
-                ])
-              }
-            />
-          </div>
           <div className="table-scroll">
             <table className="grid">
               <thead>
@@ -152,7 +152,9 @@ export function AsnTab({
                   <th scope="col" className="num">
                     New reach
                   </th>
-                  <th scope="col">New reach by policy (self-reported in PeeringDB)</th>
+                  <th scope="col" title="Peering policy as each network states in PeeringDB">
+                    New reach by policy
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -183,9 +185,9 @@ export function AsnTab({
               </tbody>
             </table>
           </div>
-          {view.perIx.map((v, i) => (
-            <NewReachList key={v.ixId} view={v} ix={ixs[i]} nets={nets} />
-          ))}
+          {view.perIx.map((v, i) =>
+            v.newReach.length > 0 ? <NewReachList key={v.ixId} view={v} ix={ixs[i]} nets={nets} /> : null,
+          )}
         </>
       )}
     </section>
