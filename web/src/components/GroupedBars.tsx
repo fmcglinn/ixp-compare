@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { fmtInt } from '../lib/format'
 import { ixColor } from '../lib/ixColor'
+import { ChartTip } from './ChartTip'
 import { IxSwatch } from './ixOrder'
 
 export interface GroupedBar {
@@ -22,7 +23,16 @@ export interface BarGroup {
 
 /** One row group per value, one bar per IX inside it, all on one scale: the longest bar is the
  *  largest share in the chart, so small differences stay visible. The % is always printed. */
-export function GroupedBars({ groups, label }: { groups: BarGroup[]; label?: string }) {
+export function GroupedBars({
+  groups,
+  label,
+  unit,
+}: {
+  groups: BarGroup[]
+  label?: string
+  /** What is counted, for the hover card: "networks" or "ports". */
+  unit: string
+}) {
   const max = Math.max(0, ...groups.flatMap((g) => g.bars.map((b) => b.pct)))
   return (
     <ul className="gbars" aria-label={label}>
@@ -35,7 +45,13 @@ export function GroupedBars({ groups, label }: { groups: BarGroup[]; label?: str
             {g.bars.map((b) => {
               const desc = `${b.name}, ${g.text}: ${fmtInt(b.count)} (${b.pct.toFixed(1)}%)`
               return (
-                <li key={b.ixId} className="gbar-row" title={desc} aria-label={desc}>
+                <li key={b.ixId} className="gbar-row has-tip" aria-label={desc}>
+                  <ChartTip
+                    ordinal={b.ordinal}
+                    name={b.name}
+                    what={g.text}
+                    figure={`${fmtInt(b.count)} ${unit} (${b.pct.toFixed(1)}%)`}
+                  />
                   <IxSwatch ordinal={b.ordinal} />
                   <span className="bar-track" aria-hidden="true">
                     <span

@@ -1,5 +1,6 @@
 import { rampStep } from '../lib/chartScale'
 import { fmtInt } from '../lib/format'
+import { ChartTip } from './ChartTip'
 import { IxSwatch } from './ixOrder'
 
 export interface MixSegment {
@@ -21,6 +22,15 @@ const fill = (step: number | null) => (step === null ? 'var(--mix-other)' : `var
 /** Label ink per step, set per theme in index.css so each label clears 4.5:1 on its fill. */
 const ink = (step: number | null) => (step === null ? 'var(--mix-other-ink)' : `var(--sq-ink-${step})`)
 
+/** Non-empty segments in `keys` order, each with the % of the bar before it. */
+function orderedSegments(keys: string[], segments: MixSegment[]): { seg: MixSegment; start: number }[] {
+  const present = keys
+    .map((k) => segments.find((s) => s.key === k))
+    .filter((s): s is MixSegment => s !== undefined && s.count > 0)
+  const starts = present.map((_, i) => present.slice(0, i).reduce((n, s) => n + s.pct, 0))
+  return present.map((seg, i) => ({ seg, start: starts[i] }))
+}
+
 /**
  * One 100% bar per IX, split by port speed. `keys` is the shared speed order (ascending), with
  * "other" last; colour encodes the speed, so the same speed has the same shade on every IX.
@@ -37,21 +47,26 @@ export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<s
               <IxSwatch ordinal={r.ordinal} /> {r.name}
             </span>
             <span className="mix-bar">
-              {keys.map((k) => {
-                const seg = r.segments.find((s) => s.key === k)
-                if (!seg || seg.count === 0) return null
-                const step = stepOf(k)
+              {orderedSegments(keys, r.segments).map(({ seg, start }) => {
+                const step = stepOf(seg.key)
                 const desc = `${r.name}, ${seg.label}: ${fmtInt(seg.count)} ports (${seg.pct.toFixed(1)}%)`
                 return (
                   <span
-                    key={k}
-                    className="mix-seg"
+                    key={seg.key}
+                    className="mix-seg has-tip"
                     style={{ flexGrow: seg.pct, background: fill(step), color: ink(step) }}
-                    title={desc}
                     aria-label={desc}
                     role="img"
                   >
-                    {seg.pct >= 8 ? `${Math.round(seg.pct)}%` : ''}
+                    <span className="mix-seg-label">{seg.pct >= 8 ? `${Math.round(seg.pct)}%` : ''}</span>
+                    <ChartTip
+                      ordinal={r.ordinal}
+                      name={r.name}
+                      what={seg.label}
+                      figure={`${fmtInt(seg.count)} ports (${seg.pct.toFixed(1)}%)`}
+                      // Segments in the right half open their card leftwards so it stays on screen.
+                      align={start + seg.pct / 2 > 50 ? 'end' : 'start'}
+                    />
                   </span>
                 )
               })}

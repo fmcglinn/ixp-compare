@@ -156,6 +156,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             <p className="note">Networks can list several types, so totals can exceed 100%.</p>
           )}
           <GroupedBars
+            unit="networks"
             groups={f.order.map(
               (key): BarGroup => ({
                 key,
@@ -188,7 +189,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         {mix.other.length > 0 && (
           <p className="note">The bar above groups speeds under {MIX_MIN_PCT}% of ports at every IX as “Other”.</p>
         )}
-        <GroupedBars groups={speedGroups} label="Port speed by IX" />
+        <GroupedBars groups={speedGroups} label="Port speed by IX" unit="ports" />
       </div>
     </section>
   )
