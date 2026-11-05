@@ -11,6 +11,15 @@
   --error-bg: #fdecec;
   --error-fg: #9b1c1c;
   --highlight: #fff6d6;
+  --ix-1: #2a78d6;
+  --ix-2: #eb6834;
+  --ix-3: #1baf7a;
+  --ix-4: #eda100;
+  --ix-5: #e87ba4;
+  --ix-6: #008300;
+  --ix-7: #6250d6;
+  --ix-8: #e34948;
+  --seq: #2a78d6;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   line-height: 1.5;
@@ -32,6 +41,15 @@
     --error-bg: #3a1717;
     --error-fg: #ffb4b4;
     --highlight: #2e2a14;
+    --ix-1: #3987e5;
+    --ix-2: #d95926;
+    --ix-3: #199e70;
+    --ix-4: #c98500;
+    --ix-5: #d55181;
+    --ix-6: #008300;
+    --ix-7: #9085e9;
+    --ix-8: #e66767;
+    --seq: #3987e5;
     color-scheme: dark;
   }
 }
@@ -49,6 +67,15 @@
   --error-bg: #3a1717;
   --error-fg: #ffb4b4;
   --highlight: #2e2a14;
+  --ix-1: #3987e5;
+  --ix-2: #d95926;
+  --ix-3: #199e70;
+  --ix-4: #c98500;
+  --ix-5: #d55181;
+  --ix-6: #008300;
+  --ix-7: #9085e9;
+  --ix-8: #e66767;
+  --seq: #3987e5;
   color-scheme: dark;
 }
 
@@ -288,13 +315,21 @@ th.num {
   border-radius: 999px;
   padding: 1px 4px 1px 4px;
 }
-.chip-ord {
-  background: var(--accent);
-  color: var(--bg);
-  border-radius: 999px;
-  min-width: 1.4em;
-  text-align: center;
+.ix-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 0.8em;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ix-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: none;
 }
 .chip-x {
   font: inherit;
@@ -550,6 +585,16 @@ table.grid {
 }
 .overview .ix-head {
   max-width: 100%;
+}
+.ix-head-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+.ix-head-wrap .ix-swatch {
+  align-self: center;
 }
 /* Members table: ASN and Name stay in view while the IX columns scroll. */
 .members .pin-asn,

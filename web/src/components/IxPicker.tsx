@@ -3,6 +3,7 @@ import type { IxIndexEntry } from '../data/types'
 import { fmtInt } from '../lib/format'
 import { metroSuggestions, reasonLabel, searchIndex } from '../lib/suggest'
 import { NotStated } from './common'
+import { IxSwatch } from './ixOrder'
 
 function Place({ ix }: { ix: IxIndexEntry }) {
   return (
@@ -87,7 +88,7 @@ export function IxPicker({
             const e = byId.get(id)
             return (
               <li key={id} className="chip">
-                <span className="chip-ord num">{i + 1}</span>
+                <IxSwatch ordinal={i + 1} />
                 <span>{e?.name ?? `IX ${id}`}</span>
                 {e && <span className="num muted">{fmtInt(e.net_count)}</span>}
                 <button

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CsvCell } from '../lib/csv'
 import { csvFilename, exportCsv, pdbAsnUrl, pdbIxUrl, safeHref } from '../lib/format'
 import { NOT_STATED } from '../lib/metrics'
+import { IxSwatch } from './ixOrder'
 
 /**
  * Horizontal scroller for wide tables. Shows a fade on the right edge while more columns are
@@ -32,11 +33,14 @@ export function ScrollBox({ className, children }: { className?: string; childre
   )
 }
 
-/** IX name in a column header: capped width, full name on hover. */
-export function IxHead({ children, name }: { children: ReactNode; name: string }) {
+/** IX name in a column header: capped width, full name on hover, colour + number when known. */
+export function IxHead({ children, name, ordinal }: { children: ReactNode; name: string; ordinal?: number }) {
   return (
-    <span className="ix-head" title={name}>
-      {children}
+    <span className="ix-head-wrap">
+      {ordinal !== undefined && <IxSwatch ordinal={ordinal} />}
+      <span className="ix-head" title={name}>
+        {children}
+      </span>
     </span>
   )
 }

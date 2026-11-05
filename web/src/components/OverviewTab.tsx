@@ -4,6 +4,7 @@ import type { CsvCell } from '../lib/csv'
 import { fmtDate, fmtInt, fmtPct, fmtSpeed, stated } from '../lib/format'
 import { ixMetrics, NOT_STATED, type IxMetrics } from '../lib/metrics'
 import { CsvButton, IxLink, NotStated, SectionHead, Stated, UrlValue, IxHead, ScrollBox } from './common'
+import { useIxOrdinal } from './ixOrder'
 
 interface Row {
   label: string
@@ -112,6 +113,7 @@ const ROWS: Row[] = [
 ]
 
 export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
+  const ordOf = useIxOrdinal(ixs)
   const metrics = ixs.map(ixMetrics)
   const ids = ixs.map((ix) => ix.id)
   return (
@@ -137,7 +139,7 @@ export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
               </th>
               {ixs.map((ix) => (
                 <th scope="col" key={ix.id}>
-                  <IxHead name={ix.name}>
+                  <IxHead name={ix.name} ordinal={ordOf(ix.id)}>
                     <IxLink id={ix.id}>{ix.name}</IxLink>
                   </IxHead>
                 </th>

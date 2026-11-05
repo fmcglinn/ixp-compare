@@ -21,6 +21,7 @@ import { fmtInt, fmtSpeed } from '../lib/format'
 import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import type { IxPresence, PresenceRow } from '../lib/overlap'
 import { AsnLink, CsvButton, IxHead, NotStated, ScrollBox, SectionHead } from './common'
+import { useIxOrdinal } from './ixOrder'
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -53,7 +54,7 @@ function presenceText(p: IxPresence): string {
 }
 
 /** `showPresent`: the "Present" column is shown only when its value can vary between rows. */
-function buildColumns(ixs: IxDetail[], showPresent: boolean): ColumnDef<typeof features, PresenceData, any>[] {
+function buildColumns(ixs: IxDetail[], ords: number[], showPresent: boolean): ColumnDef<typeof features, PresenceData, any>[] {
   const present = helper.accessor('presentCount', {
     header: 'Present',
     sortDescFirst: true,
@@ -86,10 +87,14 @@ function buildColumns(ixs: IxDetail[], showPresent: boolean): ColumnDef<typeof f
       cell: (c) => cellText(c.row.original.policy),
     }),
     ...(showPresent ? [present] : []),
-    ...ixs.map((ix) =>
+    ...ixs.map((ix, i) =>
       helper.accessor((r) => r.perIx.get(ix.id)?.totalSpeed, {
         id: `ix-${ix.id}`,
-        header: () => <IxHead name={ix.name}>{ix.name}</IxHead>,
+        header: () => (
+          <IxHead name={ix.name} ordinal={ords[i]}>
+            {ix.name}
+          </IxHead>
+        ),
         sortUndefined: 'last',
         sortDescFirst: true,
         cell: (c) => {
@@ -285,7 +290,12 @@ export function PresenceTable({
   }, [ixs, atSel, notAtSel])
   // "Present" is constant once every IX is ticked one way or the other.
   const showPresent = ixs.length > 1 && filter.at.size + filter.notAt.size < ixs.length
-  const columns = useMemo(() => buildColumns(ixs, showPresent), [ixs, showPresent])
+  const ordOf = useIxOrdinal(ixs)
+  const ordKey = ixs.map((ix) => ordOf(ix.id)).join(',')
+  const columns = useMemo(
+    () => buildColumns(ixs, ordKey.split(',').map(Number), showPresent),
+    [ixs, ordKey, showPresent],
+  )
   const all = useMemo(() => toPresenceData(rows, nets), [rows, nets])
   const data = useMemo(() => applyFilters(all, text, filter), [all, text, filter])
 

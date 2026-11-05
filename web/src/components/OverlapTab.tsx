@@ -5,9 +5,11 @@ import { fmtInt, fmtPct } from '../lib/format'
 import { computeOverlap } from '../lib/overlap'
 import { CsvButton, ErrorBox, IxLink, SectionHead, IxHead, ScrollBox } from './common'
 import { PresenceTable } from './PresenceTable'
+import { useIxOrdinal } from './ixOrder'
 
 export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<NetsFile> }) {
   const overlap = useMemo(() => computeOverlap(ixs), [ixs])
+  const ordOf = useIxOrdinal(ixs)
   const netsValue = nets.status === 'ok' ? nets.value : null
   const ids = overlap.ixIds
   const byId = new Map(ixs.map((ix) => [ix.id, ix]))
@@ -70,7 +72,7 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
                   </th>
                   {ids.map((id) => (
                     <th key={id} scope="col" className="num">
-                      <IxHead name={name(id)}>
+                      <IxHead name={name(id)} ordinal={ordOf(id)}>
                         <IxLink id={id}>{name(id)}</IxLink>
                       </IxHead>
                     </th>
@@ -81,7 +83,7 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
                 {ids.map((id, i) => (
                   <tr key={id}>
                     <th scope="row" className="sticky-col">
-                      <IxHead name={name(id)}>
+                      <IxHead name={name(id)} ordinal={ordOf(id)}>
                         <IxLink id={id}>{name(id)}</IxLink>
                       </IxHead>
                     </th>

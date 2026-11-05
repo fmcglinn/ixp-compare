@@ -9,6 +9,7 @@ import { OverlapTab } from './components/OverlapTab'
 import { OverviewTab } from './components/OverviewTab'
 import { loadIndex, loadMeta, loadNets, useIxDetails, useResource } from './data/load'
 import { ThemeToggle } from './components/ThemeToggle'
+import { IxOrderProvider } from './components/ixOrder'
 import { parseUrlState, serializeUrlState } from './lib/urlState'
 
 const TABS = [
@@ -112,7 +113,7 @@ function App() {
       </nav>
 
       <main className="panel" role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label}>
-        {body()}
+        <IxOrderProvider ids={selected}>{body()}</IxOrderProvider>
       </main>
 
       <Footer meta={meta} />
