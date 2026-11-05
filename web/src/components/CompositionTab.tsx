@@ -14,6 +14,7 @@ import { sharedKeyOrder } from '../lib/compositionOrder'
 import { CsvButton, IxLink, NotStated, SectionHead } from './common'
 import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
 import { useIxOrdinal } from './ixOrder'
+import { SpeedMix, type MixRow } from './SpeedMix'
 
 const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
   { field: 't', title: 'Network type', pdb: 'info_types' },
@@ -94,6 +95,33 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
     return groups
   })()
 
+  // The mix bar always groups rare speeds, whatever the list below shows, so shades stay few.
+  const mixKeys = [...speeds.main.map(String), ...(speeds.other.length > 0 ? ['other'] : [])]
+  const mixLabels = new Map<string, string>([
+    ...speeds.main.map((s) => [String(s), speedLabel(s)] as [string, string]),
+    ['other', `Other (${fmtInt(speeds.other.length)} speeds)`],
+  ])
+  const mixRows: MixRow[] = ixs.map((ix, i) => {
+    const d = speeds.dists[i]
+    const rest = d.filter((b) => speeds.other.includes(b.speedMbps))
+    return {
+      ixId: ix.id,
+      ordinal: ordOf(ix.id),
+      name: ix.name,
+      segments: [
+        ...d
+          .filter((b) => speeds.main.includes(b.speedMbps))
+          .map((b) => ({ key: String(b.speedMbps), label: speedLabel(b.speedMbps), count: b.count, pct: b.pct })),
+        {
+          key: 'other',
+          label: mixLabels.get('other')!,
+          count: rest.reduce((n, b) => n + b.count, 0),
+          pct: rest.reduce((n, b) => n + b.pct, 0),
+        },
+      ],
+    }
+  })
+
   return (
     <section>
       <SectionHead title="Composition">
@@ -152,7 +180,8 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             </button>
           )}
         </p>
-        <GroupedBars groups={speedGroups} />
+        <SpeedMix keys={mixKeys} labels={mixLabels} rows={mixRows} />
+        <GroupedBars groups={speedGroups} label="Port speed by IX" />
       </div>
     </section>
   )

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { makeIx, net, port } from '../lib/testFixtures'
 import { CompositionTab } from './CompositionTab'
@@ -13,15 +13,23 @@ const ports = [
 describe('CompositionTab port speed', () => {
   test('rare speeds are grouped as Other until expanded; exact speeds are never merged', () => {
     render(<CompositionTab ixs={[makeIx(1, ports)]} nets={{}} />)
-    expect(screen.getByText('1 Gbps')).toBeInTheDocument()
-    expect(screen.getByText('Other (2 speeds)')).toBeInTheDocument()
-    expect(screen.queryByText('1,024 Mbps')).toBeNull()
+    const list = () => within(screen.getByRole('list', { name: 'Port speed by IX' }))
+    expect(list().getByText('1 Gbps')).toBeInTheDocument()
+    expect(list().getByText('Other (2 speeds)')).toBeInTheDocument()
+    expect(list().queryByText('1,024 Mbps')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all 3 speeds' }))
-    expect(screen.getByText('1,024 Mbps')).toBeInTheDocument()
-    expect(screen.getByText('2,048 Mbps')).toBeInTheDocument()
-    expect(screen.getAllByText('1 Gbps')).toHaveLength(1)
-    expect(screen.queryByText(/^Other/)).toBeNull()
+    expect(list().getByText('1,024 Mbps')).toBeInTheDocument()
+    expect(list().getByText('2,048 Mbps')).toBeInTheDocument()
+    expect(list().getAllByText('1 Gbps')).toHaveLength(1)
+    expect(list().queryByText(/^Other/)).toBeNull()
+  })
+
+  test('the speed mix bar always groups rare speeds, and its shares add up to the ports', () => {
+    render(<CompositionTab ixs={[makeIx(1, ports)]} nets={{}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 3 speeds' }))
+    expect(screen.getByRole('img', { name: 'IX1, 1 Gbps: 198 ports (99.0%)' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX1, Other (2 speeds): 2 ports (1.0%)' })).toBeInTheDocument()
   })
 })
 

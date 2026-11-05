@@ -21,9 +21,9 @@ export interface BarGroup {
 }
 
 /** One row group per value, one bar per IX inside it, all on the same 0-100% scale. */
-export function GroupedBars({ groups }: { groups: BarGroup[] }) {
+export function GroupedBars({ groups, label }: { groups: BarGroup[]; label?: string }) {
   return (
-    <ul className="gbars">
+    <ul className="gbars" aria-label={label}>
       {groups.map((g) => (
         <li key={g.key} className="gbar-group">
           <div className="gbar-label" title={g.text}>
