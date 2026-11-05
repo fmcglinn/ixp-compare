@@ -17,10 +17,30 @@ describe('OverlapTab', () => {
 
   test('Present column only shows when it can differ between rows', () => {
     render(<OverlapTab ixs={[a, b]} nets={nets} />)
-    expect(screen.getByRole('columnheader', { name: /Present/ })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Filter by presence'), { target: { value: 'at-all' } })
-    expect(screen.queryByRole('columnheader', { name: /Present/ })).toBeNull()
-    fireEvent.change(screen.getByLabelText('Filter by presence'), { target: { value: 'missing:1' } })
-    expect(screen.getByRole('columnheader', { name: /Present/ })).toBeInTheDocument()
+    const present = () => screen.queryByRole('columnheader', { name: /Present/ })
+    expect(present()).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Member at IX1'))
+    expect(present()).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Member at IX2'))
+    expect(present()).toBeNull()
+  })
+
+  test('presence checkboxes combine: member at some IXs, not at others', () => {
+    const c = makeIx(3, [port(65001), port(65002), port(65004)])
+    render(<OverlapTab ixs={[a, b, c]} nets={nets} />)
+    const shown = () => screen.getByText(/shown$/).textContent
+    expect(shown()).toBe('4 shown')
+    fireEvent.click(screen.getByLabelText('Member at IX1'))
+    fireEvent.click(screen.getByLabelText('Member at IX3'))
+    expect(shown()).toBe('2 shown') // 65001, 65002
+    fireEvent.click(screen.getByLabelText('Not at IX2'))
+    expect(shown()).toBe('1 shown') // 65002
+    expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
+    // ticking "Member at" for an IX clears its "Not at"
+    fireEvent.click(screen.getByLabelText('Member at IX2'))
+    expect(screen.getByLabelText('Not at IX2')).not.toBeChecked()
+    expect(shown()).toBe('1 shown') // 65001
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(shown()).toBe('4 shown')
   })
 })

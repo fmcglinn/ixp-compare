@@ -40,7 +40,11 @@ export interface PresenceData {
   perIx: Map<number, IxPresence | null>
 }
 
-type Filter = 'all' | 'at-all' | `only:${number}` | `missing:${number}`
+/** Presence filter: a row must be a member at every IX in `at` and at none in `notAt`. */
+export interface PresenceFilter {
+  at: ReadonlySet<number>
+  notAt: ReadonlySet<number>
+}
 
 const helper = createColumnHelper<typeof features, PresenceData>()
 
@@ -116,18 +120,14 @@ function toPresenceData(rows: PresenceRow[], nets: NetsFile | null): PresenceDat
   })
 }
 
-function applyFilters(data: PresenceData[], text: string, filter: Filter, n: number): PresenceData[] {
+function applyFilters(data: PresenceData[], text: string, f: PresenceFilter): PresenceData[] {
   const q = text.trim().toLowerCase().replace(/^as(?=\d)/, '')
   let out = data
   if (q) out = out.filter((r) => String(r.asn).includes(q) || (r.name ?? '').toLowerCase().includes(q))
-  if (filter === 'at-all') out = out.filter((r) => r.presentCount === n)
-  else if (filter.startsWith('only:')) {
-    const id = Number(filter.slice(5))
-    out = out.filter((r) => r.presentCount === 1 && r.perIx.get(id))
-  } else if (filter.startsWith('missing:')) {
-    const id = Number(filter.slice(8))
-    out = out.filter((r) => !r.perIx.get(id))
-  }
+  if (f.at.size || f.notAt.size)
+    out = out.filter(
+      (r) => [...f.at].every((id) => r.perIx.get(id)) && [...f.notAt].every((id) => !r.perIx.get(id)),
+    )
   return out
 }
 
@@ -143,14 +143,43 @@ export function PresenceTable({
   nets: NetsFile | null
 }) {
   const [text, setText] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
+  const [atSel, setAtSel] = useState<ReadonlySet<number>>(new Set())
+  const [notAtSel, setNotAtSel] = useState<ReadonlySet<number>>(new Set())
   const [sorting, setSorting] = useState<SortingState>([])
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 50 })
 
-  const showPresent = ixs.length > 1 && (filter === 'all' || filter.startsWith('missing:'))
+  // Ignore ticks for IXs that have since been removed from the selection.
+  const filter = useMemo<PresenceFilter>(() => {
+    const ids = new Set(ixs.map((ix) => ix.id))
+    return {
+      at: new Set([...atSel].filter((id) => ids.has(id))),
+      notAt: new Set([...notAtSel].filter((id) => ids.has(id))),
+    }
+  }, [ixs, atSel, notAtSel])
+  // "Present" is constant once every IX is ticked one way or the other.
+  const showPresent = ixs.length > 1 && filter.at.size + filter.notAt.size < ixs.length
   const columns = useMemo(() => buildColumns(ixs, showPresent), [ixs, showPresent])
   const all = useMemo(() => toPresenceData(rows, nets), [rows, nets])
-  const data = useMemo(() => applyFilters(all, text, filter, ixs.length), [all, text, filter, ixs.length])
+  const data = useMemo(() => applyFilters(all, text, filter), [all, text, filter])
+
+  const toggle = (which: 'at' | 'notAt', id: number, checked: boolean) => {
+    const at = new Set(filter.at)
+    const notAt = new Set(filter.notAt)
+    const [mine, other] = which === 'at' ? [at, notAt] : [notAt, at]
+    if (checked) {
+      mine.add(id)
+      other.delete(id) // "member at" and "not at" the same IX can't both hold
+    } else mine.delete(id)
+    setAtSel(at)
+    setNotAtSel(notAt)
+    if (at.size + notAt.size >= ixs.length) setSorting((st) => st.filter((x) => x.id !== 'presentCount'))
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }
+  const clearPresence = () => {
+    setAtSel(new Set())
+    setNotAtSel(new Set())
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }
 
   const table = useTable({
     features,
@@ -209,35 +238,39 @@ export function PresenceTable({
             setPagination((p) => ({ ...p, pageIndex: 0 }))
           }}
         />
-        <select
-          className="input"
-          aria-label="Filter by presence"
-          value={filter}
-          onChange={(e) => {
-            const next = e.target.value as Filter
-            setFilter(next)
-            if (next === 'at-all' || next.startsWith('only:'))
-              setSorting((st) => st.filter((x) => x.id !== 'presentCount'))
-            setPagination((p) => ({ ...p, pageIndex: 0 }))
-          }}
-        >
-          <option value="all">All networks</option>
-          {ixs.length > 1 && <option value="at-all">At all {ixs.length}</option>}
-          {ixs.length > 1 &&
-            ixs.map((ix) => (
-              <option key={`o${ix.id}`} value={`only:${ix.id}`}>
-                Only at {ix.name}
-              </option>
-            ))}
-          {ixs.length > 1 &&
-            ixs.map((ix) => (
-              <option key={`m${ix.id}`} value={`missing:${ix.id}`}>
-                Missing from {ix.name}
-              </option>
-            ))}
-        </select>
         <span className="muted small num">{fmtInt(total)} shown</span>
       </div>
+      {ixs.length > 1 && (
+        <fieldset className="presence-filter">
+          <legend className="sr-only">Filter by presence</legend>
+          {(
+            [
+              ['at', 'Member at', filter.at],
+              ['notAt', 'Not at', filter.notAt],
+            ] as const
+          ).map(([which, label, sel]) => (
+            <div key={which} className="presence-line" role="group" aria-label={label}>
+              <span className="presence-label muted small">{label}</span>
+              {ixs.map((ix) => (
+                <label key={ix.id} className="check">
+                  <input
+                    type="checkbox"
+                    aria-label={`${label} ${ix.name}`}
+                    checked={sel.has(ix.id)}
+                    onChange={(e) => toggle(which, ix.id, e.target.checked)}
+                  />
+                  {ix.name}
+                </label>
+              ))}
+              {which === 'notAt' && (filter.at.size > 0 || filter.notAt.size > 0) && (
+                <button type="button" className="btn-link small" onClick={clearPresence}>
+                  Clear
+                </button>
+              )}
+            </div>
+          ))}
+        </fieldset>
+      )}
       <p className="note">
         Per-IX cells: number of ports × their combined speed. Type and policy are as each network
         states in PeeringDB.
