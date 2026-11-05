@@ -5,6 +5,7 @@ import { fmtDate, fmtInt, fmtPct, fmtSpeed, stated } from '../lib/format'
 import { ixMetrics, NOT_STATED, type IxMetrics } from '../lib/metrics'
 import { CsvButton, IxLink, NotStated, SectionHead, Stated, UrlValue, IxHead, ScrollBox } from './common'
 import { useIxOrdinal } from './ixOrder'
+import { ixColor } from '../lib/ixColor'
 
 interface Row {
   label: string
@@ -14,6 +15,14 @@ interface Row {
   numeric?: boolean
   render: (ix: IxDetail, m: IxMetrics) => ReactNode
   csv: (ix: IxDetail, m: IxMetrics) => CsvCell
+  /** Draw a bar under the value: scaled to the largest IX in the row, or to 0-100 for a %. */
+  bar?: { value: (m: IxMetrics) => number | null; scale: 'row' | 'pct' }
+}
+
+/** Bar width (0-100) for each IX's value; null where there is no value to draw. */
+export function barWidths(values: (number | null)[], scale: 'row' | 'pct'): (number | null)[] {
+  const max = scale === 'pct' ? 100 : Math.max(0, ...values.filter((v): v is number => v !== null))
+  return values.map((v) => (v === null ? null : max === 0 ? 0 : Math.min(100, (v / max) * 100)))
 }
 
 /** One value per peering LAN; "Not stated" when there are none or the value is null. */
@@ -59,32 +68,61 @@ const ROWS: Row[] = [
   },
   { label: 'Region', render: (ix) => <Stated value={ix.region} />, csv: (ix) => stated(ix.region) },
   { label: 'Organisation', render: (ix) => <Stated value={ix.org} />, csv: (ix) => stated(ix.org) },
-  { group: 'Size', label: 'Members (ASNs)', numeric: true, render: (_, m) => fmtInt(m.memberCount), csv: (_, m) => m.memberCount },
-  { label: 'Ports', numeric: true, render: (_, m) => fmtInt(m.portCount), csv: (_, m) => m.portCount },
+  {
+    group: 'Size',
+    label: 'Members (ASNs)',
+    numeric: true,
+    render: (_, m) => fmtInt(m.memberCount),
+    csv: (_, m) => m.memberCount,
+    bar: { value: (m) => m.memberCount, scale: 'row' },
+  },
+  {
+    label: 'Ports',
+    numeric: true,
+    render: (_, m) => fmtInt(m.portCount),
+    csv: (_, m) => m.portCount,
+    bar: { value: (m) => m.portCount, scale: 'row' },
+  },
   {
     label: 'Non-operational ports',
+    bar: { value: (m) => m.nonOperationalPorts, scale: 'row' },
     numeric: true,
     render: (_, m) => fmtInt(m.nonOperationalPorts),
     csv: (_, m) => m.nonOperationalPorts,
   },
-  { label: 'Facilities', numeric: true, render: (_, m) => fmtInt(m.facilityCount), csv: (_, m) => m.facilityCount },
+  {
+    label: 'Facilities',
+    numeric: true,
+    render: (_, m) => fmtInt(m.facilityCount),
+    csv: (_, m) => m.facilityCount,
+    bar: { value: (m) => m.facilityCount, scale: 'row' },
+  },
   {
     group: 'Capacity',
     label: 'Total capacity',
+    bar: { value: (m) => m.totalCapacityMbps, scale: 'row' },
     numeric: true,
     render: (_, m) => fmtSpeed(m.totalCapacityMbps),
     csv: (_, m) => m.totalCapacityMbps,
   },
-  { label: 'Median port', numeric: true, render: (_, m) => medianText(m), csv: (_, m) => m.medianPortMbps ?? 'n/a' },
+  {
+    label: 'Median port',
+    numeric: true,
+    render: (_, m) => medianText(m),
+    csv: (_, m) => m.medianPortMbps ?? 'n/a',
+    bar: { value: (m) => m.medianPortMbps, scale: 'row' },
+  },
   {
     group: 'Peering',
     label: '% members with IPv6',
+    bar: { value: (m) => m.ipv6Pct, scale: 'pct' },
     numeric: true,
     render: (_, m) => fmtPct(m.ipv6Pct),
     csv: (_, m) => (m.ipv6Pct === null ? 'n/a' : m.ipv6Pct.toFixed(1)),
   },
   {
     label: '% members on route server',
+    bar: { value: (m) => m.rsPct, scale: 'pct' },
     numeric: true,
     render: (_, m) => fmtPct(m.rsPct),
     csv: (_, m) => (m.rsPct === null ? 'n/a' : m.rsPct.toFixed(1)),
@@ -160,11 +198,19 @@ export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
                   <th scope="row" className="sticky-col">
                     {r.label}
                   </th>
-                  {ixs.map((ix, i) => (
-                    <td key={ix.id} className={r.numeric ? 'num' : undefined}>
-                      {r.render(ix, metrics[i])}
-                    </td>
-                  ))}
+                  {(() => {
+                    const widths = r.bar ? barWidths(metrics.map(r.bar.value), r.bar.scale) : null
+                    return ixs.map((ix, i) => (
+                      <td key={ix.id} className={r.numeric ? 'num' : undefined}>
+                        {r.render(ix, metrics[i])}
+                        {widths && widths[i] !== null && (
+                          <span className="cell-bar" aria-hidden="true">
+                            <span style={{ width: `${widths[i]}%`, background: ixColor(ordOf(ix.id)) }} />
+                          </span>
+                        )}
+                      </td>
+                    ))
+                  })()}
                 </tr>
               </Fragment>
             ))}

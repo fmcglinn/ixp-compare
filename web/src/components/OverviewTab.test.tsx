@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { makeIx, port } from '../lib/testFixtures'
-import { OverviewTab } from './OverviewTab'
+import { barWidths, OverviewTab } from './OverviewTab'
 
 function rowCells(label: string): HTMLElement[] {
   const th = screen.getByRole('rowheader', { name: label })
@@ -62,5 +62,17 @@ describe('OverviewTab', () => {
     for (const label of ['MTU', '802.1Q support', 'Service level', 'Terms', 'Media', 'Protocols']) {
       expect(screen.queryByRole('rowheader', { name: label })).toBeNull()
     }
+  })
+})
+
+describe('barWidths', () => {
+  test('row scale: largest IX fills the bar, others in proportion, null stays null', () => {
+    expect(barWidths([50, 100, null, 0], 'row')).toEqual([50, 100, null, 0])
+  })
+  test('row of zeros draws empty bars rather than dividing by zero', () => {
+    expect(barWidths([0, 0], 'row')).toEqual([0, 0])
+  })
+  test('pct scale is fixed 0-100, not relative to the largest', () => {
+    expect(barWidths([40, 80], 'pct')).toEqual([40, 80])
   })
 })
