@@ -57,3 +57,8 @@ export function fmtUtc(s: string): string {
 
 /** The date part of a PeeringDB timestamp ("2010-07-29 00:00:00" -> "2010-07-29"). */
 export const fmtDate = (s: string) => (/^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : s)
+
+/** "1 port", "2 ports", "1,024 networks": count with a plural-aware noun. */
+export function countOf(n: number, noun: string): string {
+  return `${fmtInt(n)} ${n === 1 ? noun : `${noun}s`}`
+}

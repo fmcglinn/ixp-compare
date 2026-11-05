@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { fmtInt } from '../lib/format'
+import { countOf, fmtInt } from '../lib/format'
 import { ixColor } from '../lib/ixColor'
 import { ChartTip } from './ChartTip'
 import { IxSwatch } from './ixOrder'
@@ -30,7 +30,7 @@ export function GroupedBars({
 }: {
   groups: BarGroup[]
   label?: string
-  /** What is counted, for the hover card: "networks" or "ports". */
+  /** What is counted, singular, for the hover card: "network" or "port". */
   unit: string
 }) {
   const max = Math.max(0, ...groups.flatMap((g) => g.bars.map((b) => b.pct)))
@@ -50,7 +50,7 @@ export function GroupedBars({
                     ordinal={b.ordinal}
                     name={b.name}
                     what={g.text}
-                    figure={`${fmtInt(b.count)} ${unit} (${b.pct.toFixed(1)}%)`}
+                    figure={`${countOf(b.count, unit)} (${b.pct.toFixed(1)}%)`}
                   />
                   <IxSwatch ordinal={b.ordinal} />
                   <span className="bar-track" aria-hidden="true">

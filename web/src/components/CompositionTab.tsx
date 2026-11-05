@@ -23,7 +23,8 @@ const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
   { field: 'tr', title: 'Traffic level', pdb: 'info_traffic' },
 ]
 
-const MIX_MIN_PCT = 5
+/** Speeds under this % of ports at every selected IX are grouped as "Other" until expanded. */
+const RARE_SPEED_PCT = 5
 
 const keyLabel = (k: string) => (k === NOT_STATED ? <NotStated /> : k)
 
@@ -41,7 +42,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
   const [allSpeeds, setAllSpeeds] = useState(false)
   const speeds = useMemo(() => {
     const dists = ixs.map(speedDistribution)
-    const split = splitSpeeds(dists)
+    const split = splitSpeeds(dists, RARE_SPEED_PCT)
     return { dists, ...split, all: [...split.main, ...split.other].sort((a, b) => a - b) }
   }, [ixs])
 
@@ -97,28 +98,29 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
     return groups
   })()
 
-  // The mix bar keeps only speeds at 5%+ of ports somewhere, so its shades stay few enough to
-  // tell apart; the rest are "Other". The list below has its own 1% grouping and toggle.
-  const mix = splitSpeeds(speeds.dists, MIX_MIN_PCT)
-  const mixKeys = [...mix.main.map(String), ...(mix.other.length > 0 ? ['other'] : [])]
+  // The mix bar and the list below follow the same grouping and the same "Show all" toggle.
+  const shownSpeeds = allSpeeds ? speeds.all : speeds.main
+  const grouped = !allSpeeds && speeds.other.length > 0
+  const otherLabel = `Other (${fmtInt(speeds.other.length)} speeds)`
+  const mixKeys = [...shownSpeeds.map(String), ...(grouped ? ['other'] : [])]
   const mixLabels = new Map<string, string>([
-    ...mix.main.map((s) => [String(s), speedLabel(s)] as [string, string]),
-    ['other', `Other (${fmtInt(mix.other.length)} speeds)`],
+    ...shownSpeeds.map((s) => [String(s), speedLabel(s)] as [string, string]),
+    ['other', otherLabel],
   ])
   const mixRows: MixRow[] = ixs.map((ix, i) => {
     const d = speeds.dists[i]
-    const rest = d.filter((b) => mix.other.includes(b.speedMbps))
+    const rest = grouped ? d.filter((b) => speeds.other.includes(b.speedMbps)) : []
     return {
       ixId: ix.id,
       ordinal: ordOf(ix.id),
       name: ix.name,
       segments: [
         ...d
-          .filter((b) => mix.main.includes(b.speedMbps))
+          .filter((b) => shownSpeeds.includes(b.speedMbps))
           .map((b) => ({ key: String(b.speedMbps), label: speedLabel(b.speedMbps), count: b.count, pct: b.pct })),
         {
           key: 'other',
-          label: mixLabels.get('other')!,
+          label: otherLabel,
           count: rest.reduce((n, b) => n + b.count, 0),
           pct: rest.reduce((n, b) => n + b.pct, 0),
         },
@@ -156,7 +158,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             <p className="note">Networks can list several types, so totals can exceed 100%.</p>
           )}
           <GroupedBars
-            unit="networks"
+            unit="network"
             groups={f.order.map(
               (key): BarGroup => ({
                 key,
@@ -178,7 +180,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
           Per port, as stated in PeeringDB.
           {speeds.other.length > 0 &&
             !allSpeeds &&
-            ` Speeds under 1% of ports at every selected IX are grouped as “Other”.`}{' '}
+            ` Speeds under ${RARE_SPEED_PCT}% of ports at every selected IX are grouped as “Other”.`}{' '}
           {speeds.other.length > 0 && (
             <button type="button" className="btn-link" aria-expanded={allSpeeds} onClick={() => setAllSpeeds(!allSpeeds)}>
               {allSpeeds ? 'Group rare speeds' : `Show all ${fmtInt(speeds.all.length)} speeds`}
@@ -186,10 +188,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
           )}
         </p>
         <SpeedMix keys={mixKeys} labels={mixLabels} rows={mixRows} />
-        {mix.other.length > 0 && (
-          <p className="note">The bar above groups speeds under {MIX_MIN_PCT}% of ports at every IX as “Other”.</p>
-        )}
-        <GroupedBars groups={speedGroups} label="Port speed by IX" unit="ports" />
+        <GroupedBars groups={speedGroups} label="Port speed by IX" unit="port" />
       </div>
     </section>
   )

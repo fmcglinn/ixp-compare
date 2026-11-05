@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fmtInt } from '../lib/format'
+import { countOf, fmtInt } from '../lib/format'
 import { ixColor } from '../lib/ixColor'
 import type { Intersection } from '../lib/overlap'
 import { IxSwatch } from './ixOrder'
@@ -8,7 +8,7 @@ const BAR_H = 120
 const ROW_H = 22
 const TOP = 15
 
-const networks = (n: number) => `${fmtInt(n)} ${n === 1 ? 'network' : 'networks'}`
+const networks = (n: number) => countOf(n, 'network')
 
 export interface UpsetIx {
   id: number

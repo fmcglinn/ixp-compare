@@ -25,11 +25,20 @@ describe('CompositionTab port speed', () => {
     expect(list().queryByText(/^Other/)).toBeNull()
   })
 
-  test('the speed mix bar always groups rare speeds, and its shares add up to the ports', () => {
+  test('Show all also expands the speed mix bar, so Other disappears there too', () => {
     render(<CompositionTab ixs={[makeIx(1, ports)]} nets={{}} />)
+    const seg = (name: string) => screen.queryByRole('img', { name })
+    expect(seg('IX1, 1 Gbps: 198 ports (99.0%)')).toBeInTheDocument()
+    expect(seg('IX1, Other (2 speeds): 2 ports (1.0%)')).toBeInTheDocument()
+    expect(seg('IX1, 1,024 Mbps: 1 port (0.5%)')).toBeNull()
+
     fireEvent.click(screen.getByRole('button', { name: 'Show all 3 speeds' }))
-    expect(screen.getByRole('img', { name: 'IX1, 1 Gbps: 198 ports (99.0%)' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'IX1, Other (2 speeds): 2 ports (1.0%)' })).toBeInTheDocument()
+    expect(seg('IX1, Other (2 speeds): 2 ports (1.0%)')).toBeNull()
+    expect(seg('IX1, 1,024 Mbps: 1 port (0.5%)')).toBeInTheDocument()
+    expect(seg('IX1, 2,048 Mbps: 1 port (0.5%)')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Group rare speeds' }))
+    expect(seg('IX1, Other (2 speeds): 2 ports (1.0%)')).toBeInTheDocument()
   })
 })
 

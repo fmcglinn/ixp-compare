@@ -1,5 +1,5 @@
 import { rampStep } from '../lib/chartScale'
-import { fmtInt } from '../lib/format'
+import { countOf } from '../lib/format'
 import { ChartTip } from './ChartTip'
 import { IxSwatch } from './ixOrder'
 
@@ -19,6 +19,10 @@ export interface MixRow {
 
 const OTHER = 'other'
 const fill = (step: number | null) => (step === null ? 'var(--mix-other)' : `var(--sq-${step})`)
+/** Shade for the i-th of n speeds. Up to 9 speeds use the ramp's own steps; past that, each
+ *  speed gets its own blend between the lightest and darkest step, so no two share a shade. */
+const shade = (i: number, n: number) =>
+  n <= 9 ? fill(rampStep(i, n)) : `color-mix(in oklab, var(--sq-9) ${Math.round((i / (n - 1)) * 100)}%, var(--sq-1))`
 /** Label ink per step, set per theme in index.css so each label clears 4.5:1 on its fill. */
 const ink = (step: number | null) => (step === null ? 'var(--mix-other-ink)' : `var(--sq-ink-${step})`)
 
@@ -38,6 +42,7 @@ function orderedSegments(keys: string[], segments: MixSegment[]): { seg: MixSegm
 export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<string, string>; rows: MixRow[] }) {
   const speedKeys = keys.filter((k) => k !== OTHER)
   const stepOf = (k: string) => (k === OTHER ? null : rampStep(speedKeys.indexOf(k), speedKeys.length))
+  const fillOf = (k: string) => (k === OTHER ? fill(null) : shade(speedKeys.indexOf(k), speedKeys.length))
   return (
     <div className="mix">
       <ul className="mix-rows">
@@ -49,12 +54,12 @@ export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<s
             <span className="mix-bar">
               {orderedSegments(keys, r.segments).map(({ seg, start }) => {
                 const step = stepOf(seg.key)
-                const desc = `${r.name}, ${seg.label}: ${fmtInt(seg.count)} ports (${seg.pct.toFixed(1)}%)`
+                const desc = `${r.name}, ${seg.label}: ${countOf(seg.count, 'port')} (${seg.pct.toFixed(1)}%)`
                 return (
                   <span
                     key={seg.key}
                     className="mix-seg has-tip"
-                    style={{ flexGrow: seg.pct, background: fill(step), color: ink(step) }}
+                    style={{ flexGrow: seg.pct, background: fillOf(seg.key), color: ink(step) }}
                     aria-label={desc}
                     role="img"
                   >
@@ -63,7 +68,7 @@ export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<s
                       ordinal={r.ordinal}
                       name={r.name}
                       what={seg.label}
-                      figure={`${fmtInt(seg.count)} ports (${seg.pct.toFixed(1)}%)`}
+                      figure={`${countOf(seg.count, 'port')} (${seg.pct.toFixed(1)}%)`}
                       // Segments in the right half open their card leftwards so it stays on screen.
                       align={start + seg.pct / 2 > 50 ? 'end' : 'start'}
                     />
@@ -74,14 +79,22 @@ export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<s
           </li>
         ))}
       </ul>
-      <ul className="mix-legend" aria-label="Speed colours">
-        {keys.map((k) => (
-          <li key={k}>
-            <span className="mix-key" style={{ background: fill(stepOf(k)) }} />
-            {labels.get(k) ?? k}
-          </li>
-        ))}
-      </ul>
+      {speedKeys.length <= 9 ? (
+        <ul className="mix-legend" aria-label="Speed colours">
+          {keys.map((k) => (
+            <li key={k}>
+              <span className="mix-key" style={{ background: fillOf(k) }} />
+              {labels.get(k) ?? k}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        // Too many speeds for shades to be told apart: the hover card and the list below name them.
+        <p className="note">
+          Light to dark: {labels.get(speedKeys[0])} to {labels.get(speedKeys[speedKeys.length - 1])}. Hover a segment
+          for its speed.
+        </p>
+      )}
     </div>
   )
 }
