@@ -1,0 +1,63 @@
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, test } from 'vitest'
+import { makeIx, port } from '../lib/testFixtures'
+import { OverviewTab } from './OverviewTab'
+
+function rowCells(label: string): HTMLElement[] {
+  const th = screen.getByRole('rowheader', { name: label })
+  return within(th.closest('tr')!).getAllByRole('cell')
+}
+
+describe('OverviewTab', () => {
+  test('null PeeringDB values render as "Not stated", never blank', () => {
+    const ix = makeIx(7, [port(65001)]) // every optional field null, no ixlans/prefixes
+    render(<OverviewTab ixs={[ix]} />)
+    for (const label of [
+      'Name (long)',
+      'Region',
+      'Organisation',
+      'IPv4 prefixes',
+      'MTU',
+      'Route server ASN',
+      '802.1Q support',
+      'Service level',
+      'Terms',
+      'Media',
+      'Website',
+      'Traffic stats',
+      'Created',
+      'Updated',
+    ]) {
+      expect(rowCells(label)[0]).toHaveTextContent(/^Not stated$/)
+    }
+    expect(rowCells('City / country')[0]).toHaveTextContent('Not stated, Not stated')
+    expect(rowCells('Protocols')[0]).toHaveTextContent('Unicast IPv4: Not stated')
+    for (const td of screen.getAllByRole('cell')) expect(td.textContent?.trim()).not.toBe('')
+  })
+
+  test('null inside a stated peering LAN is still "Not stated"; stated values pass through', () => {
+    const ix = makeIx(8, [port(65001, { speed: 100000 })], {
+      name_long: 'Long name',
+      website: 'https://example.net/',
+      ixlans: [
+        {
+          id: 1,
+          name: null,
+          mtu: 9000,
+          dot1q_support: false,
+          rs_asn: null,
+          arp_sponge: null,
+          ixf_ixp_member_list_url_visible: null,
+        },
+      ],
+    })
+    render(<OverviewTab ixs={[ix]} />)
+    expect(rowCells('MTU')[0]).toHaveTextContent('9000')
+    expect(rowCells('Route server ASN')[0]).toHaveTextContent('Not stated')
+    expect(rowCells('802.1Q support')[0]).toHaveTextContent('No')
+    const link = within(rowCells('Website')[0]).getByRole('link')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(rowCells('Total capacity')[0]).toHaveTextContent('100 Gbps')
+  })
+})

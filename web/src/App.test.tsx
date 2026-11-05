@@ -1,0 +1,75 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import App from './App'
+import { clearDataCache } from './data/load'
+import { makeIx, port } from './lib/testFixtures'
+import { entry } from './test/indexFixtures'
+
+const files: Record<string, unknown> = {
+  '/data/index.json': [
+    entry(26, { name: 'AMS-IX', city: 'Amsterdam', country: 'NL', net_count: 2 }),
+    entry(31, { name: 'DE-CIX Frankfurt', city: 'Frankfurt', country: 'DE', net_count: 2 }),
+  ],
+  '/data/meta.json': {
+    exported_at: '2026-11-05T07:23:19+00:00',
+    data_updated: '2026-11-05 07:12:34',
+    counts: { ix: 2, net: 3, netixlan: 4, fac: 0 },
+  },
+  '/data/ix/26.json': makeIx(26, [port(1), port(2)], { name: 'AMS-IX' }),
+  '/data/ix/31.json': makeIx(31, [port(2), port(3)], { name: 'DE-CIX Frankfurt' }),
+}
+
+beforeEach(() => {
+  clearDataCache()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url in files
+        ? new Response(JSON.stringify(files[url]), { status: 200 })
+        : new Response('nope', { status: 404 }),
+    ),
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
+})
+
+describe('App URL state', () => {
+  test('restores ix order and tab from the query string, and keeps the URL in sync', async () => {
+    window.history.replaceState(null, '', '/?ix=31,26,31,bogus&tab=facilities&asn=AS65001')
+    render(<App />)
+
+    const chips = await screen.findByRole('list', { name: 'Selected IXs' })
+    expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('DE-CIX Frankfurt'),
+      expect.stringContaining('AMS-IX'),
+    ])
+    expect(screen.getByRole('tab', { name: 'Facilities' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('heading', { name: 'Facilities' })).toBeInTheDocument()
+    // Normalised: invalid/duplicate ids dropped, ASN canonicalised; nets.json is not fetched here.
+    await waitFor(() => expect(window.location.search).toBe('?ix=31,26&asn=65001&tab=facilities'))
+    expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).not.toContain('/data/nets.json')
+  })
+
+  test('unknown tab falls back to overview', async () => {
+    window.history.replaceState(null, '', '/?ix=26&tab=nope')
+    render(<App />)
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(window.location.search).toBe('?ix=26'))
+  })
+
+  test('a failed IX fetch is shown, not hidden', async () => {
+    window.history.replaceState(null, '', '/?ix=999')
+    render(<App />)
+    expect(await screen.findByText(/IX 999: Could not load \/data\/ix\/999.json: HTTP 404/)).toBeInTheDocument()
+  })
+
+  test('footer shows data freshness and counts', async () => {
+    render(<App />)
+    expect(await screen.findByText(/synced/)).toHaveTextContent(
+      'Data: PeeringDB, synced 2026-11-05 07:12:34, exported 2026-11-05T07:23:19+00:00.',
+    )
+  })
+})

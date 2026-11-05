@@ -1,0 +1,74 @@
+name: Sync PeeringDB and deploy
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # daily, 03:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: sync-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PDB_ORM_DB_NAME: ${{ github.workspace }}/.pdb/peeringdb.sqlite3
+      PDB_SYNC_CACHE_DIR: ${{ github.workspace }}/.pdb/cache
+      # Optional. Anonymous sync works; a key raises API rate limits.
+      PDB_SYNC_API_KEY: ${{ secrets.PEERINGDB_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: sync/requirements.txt
+
+      - name: Restore PeeringDB SQLite
+        uses: actions/cache/restore@v4
+        with:
+          path: .pdb/peeringdb.sqlite3
+          key: pdb-${{ github.run_id }}
+          restore-keys: pdb-
+
+      - name: Sync PeeringDB (incremental when cache hit, public dump otherwise)
+        run: |
+          mkdir -p .pdb
+          pip install -r sync/requirements.txt pytest
+          peeringdb sync
+
+      - name: Save PeeringDB SQLite
+        uses: actions/cache/save@v4
+        with:
+          path: .pdb/peeringdb.sqlite3
+          key: pdb-${{ github.run_id }}
+
+      - name: Test and run exporter
+        run: |
+          pytest -q sync/tests
+          python3 -I sync/export.py --db .pdb/peeringdb.sqlite3 --out web/public/data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Test and build web
+        working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy web/dist --project-name=ixp-compare --branch=main

@@ -1,0 +1,193 @@
+import { useMemo, useState } from 'react'
+import type { IxDetail, NetsFile } from '../data/types'
+import { asnView, type AsnIxView } from '../lib/asnView'
+import type { CsvCell } from '../lib/csv'
+import { fmtInt } from '../lib/format'
+import { fieldKeys, NOT_STATED } from '../lib/metrics'
+import { parseAsn } from '../lib/urlState'
+import { AsnLink, CsvButton, IxLink, NotStated, SectionHead } from './common'
+
+const cellText = (v: string) => (v === NOT_STATED ? <NotStated /> : v)
+
+function NewReachList({ view, ix, nets }: { view: AsnIxView; ix: IxDetail; nets: NetsFile }) {
+  const [open, setOpen] = useState(false)
+  const rows = () =>
+    view.newReach.map((asn) => {
+      const info = nets[String(asn)]
+      return { asn, name: info?.n ?? NOT_STATED, type: fieldKeys(info, 't').join(', '), policy: fieldKeys(info, 'p')[0] }
+    })
+  return (
+    <div className="reach">
+      <div className="section-tools">
+        <button type="button" className="btn btn-small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? '▾' : '▸'} New reach at {ix.name} ({fmtInt(view.newReach.length)})
+        </button>
+        <CsvButton
+          kind={`new-reach-${ix.id}`}
+          ixIds={[ix.id]}
+          headers={['ASN', 'Name', 'Type', 'Policy']}
+          rows={() => rows().map((r): CsvCell[] => [r.asn, r.name, r.type, r.policy])}
+        />
+      </div>
+      {open && (
+        <div className="table-scroll reach-scroll">
+          <table className="grid">
+            <thead>
+              <tr>
+                <th scope="col" className="num">
+                  ASN
+                </th>
+                <th scope="col">Name</th>
+                <th scope="col">Type</th>
+                <th scope="col">Policy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows().map((r) => (
+                <tr key={r.asn}>
+                  <td className="num">
+                    <AsnLink asn={r.asn} />
+                  </td>
+                  <td>{cellText(r.name)}</td>
+                  <td>{cellText(r.type)}</td>
+                  <td>{cellText(r.policy)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function AsnTab({
+  ixs,
+  nets,
+  asn,
+  onAsnChange,
+}: {
+  ixs: IxDetail[]
+  nets: NetsFile
+  asn: number | null
+  onAsnChange: (asn: number | null) => void
+}) {
+  const [text, setText] = useState(asn === null ? '' : `AS${asn}`)
+  const invalid = text.trim() !== '' && parseAsn(text) === null
+  const view = useMemo(() => (asn === null ? null : asnView(asn, nets, ixs)), [asn, nets, ixs])
+  const ids = ixs.map((ix) => ix.id)
+
+  return (
+    <section>
+      <SectionHead title="My ASN" />
+      <div className="filters">
+        <input
+          className="input"
+          inputMode="text"
+          placeholder="AS65001 or 65001"
+          aria-label="Your ASN"
+          aria-invalid={invalid}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value)
+            const parsed = parseAsn(e.target.value)
+            if (parsed !== null || e.target.value.trim() === '') onAsnChange(parsed)
+          }}
+        />
+        {invalid && <span className="error-inline">Not a valid ASN.</span>}
+      </div>
+
+      {view === null && <p className="note">Enter your ASN to see what each selected IX would add.</p>}
+
+      {view?.kind === 'unknown-asn' && (
+        <div className="error" role="alert">
+          AS{view.asn} is not in the PeeringDB network export, so there is no IX list for it and nothing
+          is computed. Check the ASN, or register the network in PeeringDB.
+        </div>
+      )}
+
+      {view?.kind === 'ok' && (
+        <>
+          <p>
+            <AsnLink asn={view.asn} /> <strong>{view.net.n}</strong> — on{' '}
+            <span className="num">{fmtInt(view.currentIxs.length)}</span> IX
+            {view.currentIxs.length === 1 ? '' : 's'} today, reaching{' '}
+            <span className="num">{fmtInt(view.peersReachable.size)}</span> networks there.
+          </p>
+          <p className="note">
+            “Already shared” = members of the IX that are also on at least one of your current IXs
+            (matched by ASN). “New reach” = members on none of them. Policy is self-reported in
+            PeeringDB.
+          </p>
+          <div className="section-tools">
+            <CsvButton
+              kind={`asn-${view.asn}`}
+              ixIds={ids}
+              headers={['IX id', 'IX', 'Already on it', 'Members', 'Already shared', 'New reach', 'New reach by policy']}
+              rows={() =>
+                view.perIx.map((v, i) => [
+                  v.ixId,
+                  ixs[i].name,
+                  v.alreadyOnThisIx ? 'yes' : 'no',
+                  v.members.length,
+                  v.alreadyShared.length,
+                  v.newReach.length,
+                  v.newReachByPolicy.entries.map((e) => `${e.key}: ${e.count}`).join('; '),
+                ])
+              }
+            />
+          </div>
+          <div className="table-scroll">
+            <table className="grid">
+              <thead>
+                <tr>
+                  <th scope="col">IX</th>
+                  <th scope="col">Already on it</th>
+                  <th scope="col" className="num">
+                    Members
+                  </th>
+                  <th scope="col" className="num">
+                    Already shared
+                  </th>
+                  <th scope="col" className="num">
+                    New reach
+                  </th>
+                  <th scope="col">New reach by policy (self-reported in PeeringDB)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {view.perIx.map((v, i) => (
+                  <tr key={v.ixId}>
+                    <td>
+                      <IxLink id={v.ixId}>{ixs[i].name}</IxLink>
+                    </td>
+                    <td>{v.alreadyOnThisIx ? 'Yes' : 'No'}</td>
+                    <td className="num">{fmtInt(v.members.length)}</td>
+                    <td className="num">{fmtInt(v.alreadyShared.length)}</td>
+                    <td className="num">{fmtInt(v.newReach.length)}</td>
+                    <td>
+                      {v.newReachByPolicy.entries.length === 0 ? (
+                        <span className="muted">—</span>
+                      ) : (
+                        <ul className="plain inline">
+                          {v.newReachByPolicy.entries.map((e) => (
+                            <li key={e.key}>
+                              {cellText(e.key)} <span className="num">{fmtInt(e.count)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {view.perIx.map((v, i) => (
+            <NewReachList key={v.ixId} view={v} ix={ixs[i]} nets={nets} />
+          ))}
+        </>
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Local sync + export. Usage: sync/sync.sh
+# Uses data/ for the SQLite and dump cache, and .venv for peeringdb-py.
+# Reads PEERINGDB_API_KEY from .env if present (optional; anonymous sync works).
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+if [[ -f .env ]]; then set -a; . ./.env; set +a; fi
+export PDB_SYNC_API_KEY="${PDB_SYNC_API_KEY:-${PEERINGDB_API_KEY:-}}"
+export PDB_ORM_DB_NAME="$root/data/peeringdb.sqlite3"
+export PDB_SYNC_CACHE_DIR="$root/data/cache"
+mkdir -p data
+echo "api key: $([[ -n $PDB_SYNC_API_KEY ]] && echo set || echo none)"
+.venv/bin/peeringdb sync -q
+.venv/bin/python -I sync/export.py --db data/peeringdb.sqlite3 --out web/public/data

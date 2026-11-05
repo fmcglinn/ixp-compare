@@ -1,0 +1,125 @@
+// N-way membership overlap between selected IXs (N >= 1).
+// Networks are matched across IXs by ASN only. An ASN with several ports on one IX
+// counts once for that IX. If the same IX id is passed twice, the first copy is used.
+import type { IxDetail } from '../data/types'
+import { distinctAsns, pctOf } from './metrics'
+
+export interface PairwiseMatrix {
+  /** Row/column order of the matrix. */
+  ixIds: number[]
+  /** counts[i][j] = distinct ASNs on both ixIds[i] and ixIds[j]. Diagonal = member count. */
+  counts: number[][]
+  /** pctOfRow[i][j] = counts[i][j] as % (0-100) of ixIds[i]'s members; null if it has none. */
+  pctOfRow: (number | null)[][]
+}
+
+export interface IxPresence {
+  ports: number
+  /** Sum of port speeds in Mbps. */
+  totalSpeed: number
+  /** At least one port has rs=true. */
+  rs: boolean
+  /** At least one port has a non-null v6 address. */
+  v6: boolean
+}
+
+export interface PresenceRow {
+  asn: number
+  /** One entry per selected IX id, in selection order; null when the ASN is absent there. */
+  perIx: Map<number, IxPresence | null>
+  presentCount: number
+}
+
+export interface OverlapResult {
+  ixIds: number[]
+  atAll: number[]
+  onlyAt: Map<number, number[]>
+  pairwise: PairwiseMatrix
+  presenceRows: PresenceRow[]
+}
+
+const byNumber = (a: number, b: number) => a - b
+
+function uniqueIxs(ixs: IxDetail[]): IxDetail[] {
+  const seen = new Set<number>()
+  return ixs.filter((ix) => !seen.has(ix.id) && seen.add(ix.id))
+}
+
+/** ASN -> number of selected IXs it appears on. */
+function presenceCounts(sets: Set<number>[]): Map<number, number> {
+  const counts = new Map<number, number>()
+  for (const s of sets) for (const asn of s) counts.set(asn, (counts.get(asn) ?? 0) + 1)
+  return counts
+}
+
+export function atAll(ixs: IxDetail[]): number[] {
+  const sets = uniqueIxs(ixs).map(distinctAsns)
+  if (sets.length === 0) return []
+  const counts = presenceCounts(sets)
+  return [...counts].filter(([, c]) => c === sets.length).map(([asn]) => asn).sort(byNumber)
+}
+
+export function onlyAt(ixs: IxDetail[]): Map<number, number[]> {
+  const unique = uniqueIxs(ixs)
+  const sets = unique.map(distinctAsns)
+  const counts = presenceCounts(sets)
+  return new Map(
+    unique.map((ix, i) => [ix.id, [...sets[i]].filter((asn) => counts.get(asn) === 1).sort(byNumber)]),
+  )
+}
+
+function intersectionSize(a: Set<number>, b: Set<number>): number {
+  const [small, large] = a.size <= b.size ? [a, b] : [b, a]
+  let n = 0
+  for (const x of small) if (large.has(x)) n++
+  return n
+}
+
+export function pairwise(ixs: IxDetail[]): PairwiseMatrix {
+  const unique = uniqueIxs(ixs)
+  const sets = unique.map(distinctAsns)
+  const counts = sets.map((a) => sets.map((b) => intersectionSize(a, b)))
+  return {
+    ixIds: unique.map((ix) => ix.id),
+    counts,
+    pctOfRow: counts.map((row, i) => row.map((c) => pctOf(c, sets[i].size))),
+  }
+}
+
+function presenceByAsn(ix: IxDetail): Map<number, IxPresence> {
+  const out = new Map<number, IxPresence>()
+  for (const m of ix.members) {
+    const p = out.get(m.asn) ?? { ports: 0, totalSpeed: 0, rs: false, v6: false }
+    p.ports++
+    p.totalSpeed += m.speed
+    p.rs ||= m.rs
+    p.v6 ||= m.v6 !== null
+    out.set(m.asn, p)
+  }
+  return out
+}
+
+export function presenceRows(ixs: IxDetail[]): PresenceRow[] {
+  const unique = uniqueIxs(ixs)
+  const perIx = unique.map((ix) => [ix.id, presenceByAsn(ix)] as const)
+  const union = new Set<number>()
+  for (const [, byAsn] of perIx) for (const asn of byAsn.keys()) union.add(asn)
+  const rows = [...union].map((asn): PresenceRow => {
+    const cells = new Map(perIx.map(([id, byAsn]) => [id, byAsn.get(asn) ?? null]))
+    let presentCount = 0
+    for (const c of cells.values()) if (c) presentCount++
+    return { asn, perIx: cells, presentCount }
+  })
+  return rows.sort((a, b) => b.presentCount - a.presentCount || a.asn - b.asn)
+}
+
+export function computeOverlap(ixs: IxDetail[]): OverlapResult {
+  const unique = uniqueIxs(ixs)
+  return {
+    ixIds: unique.map((ix) => ix.id),
+    atAll: atAll(unique),
+    onlyAt: onlyAt(unique),
+    pairwise: pairwise(unique),
+    presenceRows: presenceRows(unique),
+  }
+}
