@@ -943,3 +943,8 @@ table.fac td {
 .grid.overview td.num {
   text-align: left;
 }
+
+/* Pairwise heatmap: the % sits on a coloured cell, so it takes full ink, not muted. */
+.matrix td.heat .muted {
+  color: var(--fg);
+}

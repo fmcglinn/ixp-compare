@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import type { IxDetail, NetsFile } from '../data/types'
 import type { Resource } from '../data/load'
 import { fmtInt, fmtPct } from '../lib/format'
@@ -6,6 +6,13 @@ import { computeOverlap } from '../lib/overlap'
 import { CsvButton, ErrorBox, IxLink, SectionHead, IxHead, ScrollBox } from './common'
 import { PresenceTable } from './PresenceTable'
 import { useIxOrdinal } from './ixOrder'
+
+/** Cell shading for a row-% overlap. Capped at 60% ink so the number on top stays readable. */
+export function heat(pct: number | null): CSSProperties | undefined {
+  if (pct === null) return undefined
+  const mix = Math.round(Math.min(Math.max(pct, 0), 100) * 0.6)
+  return { background: `color-mix(in oklab, var(--seq) ${mix}%, var(--bg))` }
+}
 
 export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<NetsFile> }) {
   const overlap = useMemo(() => computeOverlap(ixs), [ixs])
@@ -62,6 +69,7 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
           </SectionHead>
           <p className="note">
             Networks on both the row IX and the column IX, and that as a % of the row IX's members.
+            Darker shading means a larger share of the row IX's members.
           </p>
           <ScrollBox>
             <table className="grid matrix">
@@ -93,7 +101,7 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
                           {fmtInt(counts[i][j])} members
                         </td>
                       ) : (
-                        <td key={col} className="num">
+                        <td key={col} className="num heat" style={heat(pctOfRow[i][j])}>
                           {fmtInt(counts[i][j])} <span className="muted">({fmtPct(pctOfRow[i][j])})</span>
                         </td>
                       ),

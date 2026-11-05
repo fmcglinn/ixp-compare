@@ -1,11 +1,20 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { makeIx, net, port } from '../lib/testFixtures'
-import { OverlapTab } from './OverlapTab'
+import { heat, OverlapTab } from './OverlapTab'
 
 const a = makeIx(1, [port(65001), port(65002)])
 const b = makeIx(2, [port(65001), port(65003)])
 const nets = { status: 'ok' as const, value: { '65001': net([1, 2]), '65002': net([1]), '65003': net([2]) } }
+
+describe('heat', () => {
+  test('shade scales with the row %, capped at 60% ink; none for n/a', () => {
+    expect(heat(0)?.background).toBe('color-mix(in oklab, var(--seq) 0%, var(--bg))')
+    expect(heat(50)?.background).toBe('color-mix(in oklab, var(--seq) 30%, var(--bg))')
+    expect(heat(100)?.background).toBe('color-mix(in oklab, var(--seq) 60%, var(--bg))')
+    expect(heat(null)).toBeUndefined()
+  })
+})
 
 describe('OverlapTab', () => {
   test('diagonal shows the member count, not a 100% overlap', () => {
