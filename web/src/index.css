@@ -448,6 +448,24 @@ table.grid {
   min-width: 180px;
   overflow-wrap: anywhere;
 }
+.overview {
+  table-layout: fixed;
+}
+.overview th.sticky-col {
+  width: 200px;
+}
+.grid tr.group-row > th {
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-top: 10px;
+}
+.grid tbody tr.group-row:hover > * {
+  background: var(--surface);
+}
 .matrix td.diag {
   background: var(--surface-2);
 }

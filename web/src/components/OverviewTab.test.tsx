@@ -32,6 +32,7 @@ describe('OverviewTab', () => {
   test('null inside a stated peering LAN is still "Not stated"; stated values pass through', () => {
     const ix = makeIx(8, [port(65001, { speed: 100000 })], {
       name_long: 'Long name',
+      created: '2010-07-29 00:00:00',
       website: 'https://example.net/',
       ixlans: [
         {
@@ -51,6 +52,9 @@ describe('OverviewTab', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     expect(link).toHaveAttribute('target', '_blank')
     expect(rowCells('Total capacity')[0]).toHaveTextContent('100 Gbps')
+    expect(rowCells('Created')[0]).toHaveTextContent(/^2010-07-29$/)
+    for (const g of ['Identity', 'Size', 'Capacity', 'Peering', 'Addressing', 'Links', 'PeeringDB record'])
+      expect(screen.getByRole('columnheader', { name: g })).toBeInTheDocument()
   })
 
   test('hidden fields are not shown', () => {

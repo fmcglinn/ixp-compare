@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import type { IxDetail, IxLan } from '../data/types'
 import type { CsvCell } from '../lib/csv'
-import { fmtInt, fmtPct, fmtSpeed, stated } from '../lib/format'
+import { fmtDate, fmtInt, fmtPct, fmtSpeed, stated } from '../lib/format'
 import { ixMetrics, NOT_STATED, type IxMetrics } from '../lib/metrics'
 import { CsvButton, IxLink, NotStated, SectionHead, Stated, UrlValue } from './common'
 
 interface Row {
   label: string
+  /** Starts a new visual group with this heading. */
+  group?: string
   /** Right-align as a number. */
   numeric?: boolean
   render: (ix: IxDetail, m: IxMetrics) => ReactNode
@@ -40,6 +42,7 @@ const medianText = (m: IxMetrics) => (m.medianPortMbps === null ? 'n/a (no ports
 
 const ROWS: Row[] = [
   {
+    group: 'Identity',
     label: 'Name (long)',
     render: (ix) => <Stated value={ix.name_long} />,
     csv: (ix) => stated(ix.name_long),
@@ -55,7 +58,7 @@ const ROWS: Row[] = [
   },
   { label: 'Region', render: (ix) => <Stated value={ix.region} />, csv: (ix) => stated(ix.region) },
   { label: 'Organisation', render: (ix) => <Stated value={ix.org} />, csv: (ix) => stated(ix.org) },
-  { label: 'Members (ASNs)', numeric: true, render: (_, m) => fmtInt(m.memberCount), csv: (_, m) => m.memberCount },
+  { group: 'Size', label: 'Members (ASNs)', numeric: true, render: (_, m) => fmtInt(m.memberCount), csv: (_, m) => m.memberCount },
   { label: 'Ports', numeric: true, render: (_, m) => fmtInt(m.portCount), csv: (_, m) => m.portCount },
   {
     label: 'Non-operational ports',
@@ -63,7 +66,9 @@ const ROWS: Row[] = [
     render: (_, m) => fmtInt(m.nonOperationalPorts),
     csv: (_, m) => m.nonOperationalPorts,
   },
+  { label: 'Facilities', numeric: true, render: (_, m) => fmtInt(m.facilityCount), csv: (_, m) => m.facilityCount },
   {
+    group: 'Capacity',
     label: 'Total capacity',
     numeric: true,
     render: (_, m) => fmtSpeed(m.totalCapacityMbps),
@@ -71,6 +76,7 @@ const ROWS: Row[] = [
   },
   { label: 'Median port', numeric: true, render: (_, m) => medianText(m), csv: (_, m) => m.medianPortMbps ?? 'n/a' },
   {
+    group: 'Peering',
     label: '% members with IPv6',
     numeric: true,
     render: (_, m) => fmtPct(m.ipv6Pct),
@@ -82,8 +88,9 @@ const ROWS: Row[] = [
     render: (_, m) => fmtPct(m.rsPct),
     csv: (_, m) => (m.rsPct === null ? 'n/a' : m.rsPct.toFixed(1)),
   },
-  { label: 'Facilities', numeric: true, render: (_, m) => fmtInt(m.facilityCount), csv: (_, m) => m.facilityCount },
+  { label: 'Route server ASN', render: (ix) => textOrNotStated(rsAsn(ix)), csv: rsAsn },
   {
+    group: 'Addressing',
     label: 'IPv4 prefixes',
     render: (_, m) => <List items={m.prefixesV4} />,
     csv: (_, m) => (m.prefixesV4.length ? m.prefixesV4.join(' ') : NOT_STATED),
@@ -93,11 +100,15 @@ const ROWS: Row[] = [
     render: (_, m) => <List items={m.prefixesV6} />,
     csv: (_, m) => (m.prefixesV6.length ? m.prefixesV6.join(' ') : NOT_STATED),
   },
-  { label: 'Route server ASN', render: (ix) => textOrNotStated(rsAsn(ix)), csv: rsAsn },
-  { label: 'Website', render: (ix) => <UrlValue url={ix.website} />, csv: (ix) => stated(ix.website) },
+  { group: 'Links', label: 'Website', render: (ix) => <UrlValue url={ix.website} />, csv: (ix) => stated(ix.website) },
   { label: 'Traffic stats', render: (ix) => <UrlValue url={ix.url_stats} />, csv: (ix) => stated(ix.url_stats) },
-  { label: 'Created', numeric: true, render: (ix) => <Stated value={ix.created} />, csv: (ix) => stated(ix.created) },
-  { label: 'Updated', numeric: true, render: (ix) => <Stated value={ix.updated} />, csv: (ix) => stated(ix.updated) },
+  {
+    group: 'PeeringDB record',
+    label: 'Created',
+    render: (ix) => <Stated value={ix.created} render={fmtDate} />,
+    csv: (ix) => stated(ix.created),
+  },
+  { label: 'Updated', render: (ix) => <Stated value={ix.updated} render={fmtDate} />, csv: (ix) => stated(ix.updated) },
 ]
 
 export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
@@ -114,11 +125,11 @@ export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
         />
       </SectionHead>
       <p className="note">
-        Port figures count every PeeringDB netixlan row (operational or not); member ratios are over
-        distinct ASNs. Values are as stated in PeeringDB.
+        Ports count every PeeringDB port record, operational or not. Member percentages are over
+        distinct ASNs.
       </p>
       <div className="table-scroll">
-        <table className="grid overview">
+        <table className="grid overview" style={{ minWidth: 200 + ixs.length * 180 }}>
           <thead>
             <tr>
               <th scope="col" className="sticky-col">
@@ -133,16 +144,25 @@ export function OverviewTab({ ixs }: { ixs: IxDetail[] }) {
           </thead>
           <tbody>
             {ROWS.map((r) => (
-              <tr key={r.label}>
-                <th scope="row" className="sticky-col">
-                  {r.label}
-                </th>
-                {ixs.map((ix, i) => (
-                  <td key={ix.id} className={r.numeric ? 'num' : undefined}>
-                    {r.render(ix, metrics[i])}
-                  </td>
-                ))}
-              </tr>
+              <Fragment key={r.label}>
+                {r.group && (
+                  <tr className="group-row">
+                    <th scope="colgroup" colSpan={ixs.length + 1}>
+                      {r.group}
+                    </th>
+                  </tr>
+                )}
+                <tr>
+                  <th scope="row" className="sticky-col">
+                    {r.label}
+                  </th>
+                  {ixs.map((ix, i) => (
+                    <td key={ix.id} className={r.numeric ? 'num' : undefined}>
+                      {r.render(ix, metrics[i])}
+                    </td>
+                  ))}
+                </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
