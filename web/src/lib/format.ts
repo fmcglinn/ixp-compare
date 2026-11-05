@@ -42,3 +42,18 @@ export function csvFilename(kind: string, ixIds: number[]): string {
 export function exportCsv(filename: string, headers: string[], rows: CsvCell[][]): void {
   downloadCsv(filename, toCsv(headers, rows, { bom: true, escapeFormulas: true }))
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/**
+ * "2026-11-05 07:12:34" or ISO "2026-11-05T07:12:34+00:00" (PeeringDB and the exporter both
+ * write UTC) -> "5 Nov 2026, 07:12 UTC". Anything else is returned unchanged.
+ */
+export function fmtUtc(s: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s)
+  if (!m) return s
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}, ${m[4]}:${m[5]} UTC`
+}
+
+/** The date part of a PeeringDB timestamp ("2010-07-29 00:00:00" -> "2010-07-29"). */
+export const fmtDate = (s: string) => (/^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : s)

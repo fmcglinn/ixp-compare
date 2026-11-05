@@ -556,5 +556,6 @@ ul.plain.inline {
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  justify-content: space-between;
+  gap: 4px 16px;
 }
