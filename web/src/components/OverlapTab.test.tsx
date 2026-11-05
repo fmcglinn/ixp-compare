@@ -19,6 +19,7 @@ describe('OverlapTab', () => {
     render(<OverlapTab ixs={[a, b]} nets={nets} />)
     const present = () => screen.queryByRole('columnheader', { name: /Present/ })
     expect(present()).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Filter by IX/ }))
     fireEvent.click(screen.getByLabelText('Member at IX1'))
     expect(present()).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Member at IX2'))
@@ -30,6 +31,8 @@ describe('OverlapTab', () => {
     render(<OverlapTab ixs={[a, b, c]} nets={nets} />)
     const shown = () => screen.getByText(/shown$/).textContent
     expect(shown()).toBe('4 shown')
+    expect(screen.queryByLabelText('Member at IX1')).toBeNull() // menu starts closed
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by IX ▾' }))
     fireEvent.click(screen.getByLabelText('Member at IX1'))
     fireEvent.click(screen.getByLabelText('Member at IX3'))
     expect(shown()).toBe('2 shown') // 65001, 65002
@@ -40,6 +43,11 @@ describe('OverlapTab', () => {
     fireEvent.click(screen.getByLabelText('Member at IX2'))
     expect(screen.getByLabelText('Not at IX2')).not.toBeChecked()
     expect(shown()).toBe('1 shown') // 65001
+    // closing the menu keeps the filter and shows it in a summary line
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByLabelText('Member at IX1')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filter by IX (3) ▾' })).toBeInTheDocument()
+    expect(screen.getByText(/^Member at/)).toHaveTextContent('Member at IX1, IX2, IX3')
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(shown()).toBe('4 shown')
   })

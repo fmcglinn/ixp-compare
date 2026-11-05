@@ -1,7 +1,7 @@
 // Union of members across the selected IXs, matched by ASN only.
 // TanStack Table v9: sorting + client pagination. Text / presence filters are applied to the
 // data before it reaches the table, so the table only sorts and pages.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   createColumnHelper,
   createPaginatedRowModel,
@@ -131,6 +131,121 @@ function applyFilters(data: PresenceData[], text: string, f: PresenceFilter): Pr
   return out
 }
 
+function PresenceFilterMenu({
+  ixs,
+  filter,
+  onToggle,
+  onClear,
+}: {
+  ixs: IxDetail[]
+  filter: PresenceFilter
+  onToggle: (which: 'at' | 'notAt', id: number, checked: boolean) => void
+  onClear: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  const active = filter.at.size + filter.notAt.size
+  return (
+    <div className="popover-wrap" ref={ref}>
+      <button
+        type="button"
+        className={`btn${active ? ' btn-active' : ''}`}
+        aria-expanded={open}
+        aria-controls="presence-filter"
+        onClick={() => setOpen(!open)}
+      >
+        Filter by IX{active ? ` (${active})` : ''} ▾
+      </button>
+      {open && (
+        <div id="presence-filter" className="popover" role="group" aria-label="Filter by presence">
+          <table className="presence-grid">
+            <thead>
+              <tr>
+                <th scope="col">IX</th>
+                <th scope="col">Member at</th>
+                <th scope="col">Not at</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ixs.map((ix) => (
+                <tr key={ix.id}>
+                  <th scope="row">{ix.name}</th>
+                  {(['at', 'notAt'] as const).map((which) => (
+                    <td key={which}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${which === 'at' ? 'Member at' : 'Not at'} ${ix.name}`}
+                        checked={filter[which].has(ix.id)}
+                        onChange={(e) => onToggle(which, ix.id, e.target.checked)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="popover-foot">
+            <button type="button" className="btn-link small" onClick={onClear} disabled={!active}>
+              Clear
+            </button>
+            <button type="button" className="btn btn-small" onClick={() => setOpen(false)}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Keeps the active IX filter visible while the menu is closed. */
+function PresenceSummary({
+  ixs,
+  filter,
+  onClear,
+}: {
+  ixs: IxDetail[]
+  filter: PresenceFilter
+  onClear: () => void
+}) {
+  if (!filter.at.size && !filter.notAt.size) return null
+  const names = (set: ReadonlySet<number>) =>
+    ixs.filter((ix) => set.has(ix.id)).map((ix) => ix.name).join(', ')
+  return (
+    <p className="small presence-summary">
+      {filter.at.size > 0 && (
+        <>
+          Member at <strong>{names(filter.at)}</strong>
+        </>
+      )}
+      {filter.at.size > 0 && filter.notAt.size > 0 && ' · '}
+      {filter.notAt.size > 0 && (
+        <>
+          not at <strong>{names(filter.notAt)}</strong>
+        </>
+      )}{' '}
+      <button type="button" className="btn-link small" onClick={onClear}>
+        Clear
+      </button>
+    </p>
+  )
+}
+
 const sortMark = { asc: ' ▲', desc: ' ▼' } as const
 
 export function PresenceTable({
@@ -238,39 +353,12 @@ export function PresenceTable({
             setPagination((p) => ({ ...p, pageIndex: 0 }))
           }}
         />
+        {ixs.length > 1 && (
+          <PresenceFilterMenu ixs={ixs} filter={filter} onToggle={toggle} onClear={clearPresence} />
+        )}
         <span className="muted small num">{fmtInt(total)} shown</span>
       </div>
-      {ixs.length > 1 && (
-        <fieldset className="presence-filter">
-          <legend className="sr-only">Filter by presence</legend>
-          {(
-            [
-              ['at', 'Member at', filter.at],
-              ['notAt', 'Not at', filter.notAt],
-            ] as const
-          ).map(([which, label, sel]) => (
-            <div key={which} className="presence-line" role="group" aria-label={label}>
-              <span className="presence-label muted small">{label}</span>
-              {ixs.map((ix) => (
-                <label key={ix.id} className="check">
-                  <input
-                    type="checkbox"
-                    aria-label={`${label} ${ix.name}`}
-                    checked={sel.has(ix.id)}
-                    onChange={(e) => toggle(which, ix.id, e.target.checked)}
-                  />
-                  {ix.name}
-                </label>
-              ))}
-              {which === 'notAt' && (filter.at.size > 0 || filter.notAt.size > 0) && (
-                <button type="button" className="btn-link small" onClick={clearPresence}>
-                  Clear
-                </button>
-              )}
-            </div>
-          ))}
-        </fieldset>
-      )}
+      {ixs.length > 1 && <PresenceSummary ixs={ixs} filter={filter} onClear={clearPresence} />}
       <p className="note">
         Per-IX cells: number of ports × their combined speed. Type and policy are as each network
         states in PeeringDB.

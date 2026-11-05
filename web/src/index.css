@@ -387,27 +387,60 @@ th.num {
   gap: 6px;
   align-items: center;
 }
-.presence-filter {
-  border: 0;
-  margin: 6px 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
+.popover-wrap {
+  position: relative;
 }
-.presence-line {
+.popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  min-width: 280px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+.presence-grid {
+  border-collapse: collapse;
+  width: 100%;
+}
+.presence-grid th,
+.presence-grid td {
+  padding: 5px 8px;
+  text-align: center;
+  white-space: nowrap;
+}
+.presence-grid th[scope='row'] {
+  text-align: left;
+  font-weight: 500;
+}
+.presence-grid thead th {
+  font-size: 0.85em;
+  font-weight: 500;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.presence-grid thead th:first-child {
+  text-align: left;
+}
+.popover-foot {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  justify-content: space-between;
   align-items: center;
+  margin-top: 8px;
 }
-.presence-label {
-  min-width: 5.5em;
+.btn-link:disabled {
+  color: var(--muted);
+  cursor: default;
 }
-.check {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  cursor: pointer;
+.btn-active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.presence-summary {
+  margin: 2px 0 6px;
 }
 .filters {
   display: flex;
