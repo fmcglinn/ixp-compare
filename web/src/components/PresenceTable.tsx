@@ -48,7 +48,14 @@ function presenceText(p: IxPresence): string {
   return `${p.ports}× · ${fmtSpeed(p.totalSpeed)}`
 }
 
-function buildColumns(ixs: IxDetail[]): ColumnDef<typeof features, PresenceData, any>[] {
+/** `showPresent`: the "Present" column is shown only when its value can vary between rows. */
+function buildColumns(ixs: IxDetail[], showPresent: boolean): ColumnDef<typeof features, PresenceData, any>[] {
+  const present = helper.accessor('presentCount', {
+    header: 'Present',
+    sortDescFirst: true,
+    cell: (c) => `${c.getValue()}/${ixs.length}`,
+    meta: { numeric: true },
+  })
   return [
     helper.accessor('asn', {
       header: 'ASN',
@@ -73,12 +80,7 @@ function buildColumns(ixs: IxDetail[]): ColumnDef<typeof features, PresenceData,
       sortFn: 'text',
       cell: (c) => cellText(c.row.original.policy),
     }),
-    helper.accessor('presentCount', {
-      header: 'Present',
-      sortDescFirst: true,
-      cell: (c) => `${c.getValue()}/${ixs.length}`,
-      meta: { numeric: true },
-    }),
+    ...(showPresent ? [present] : []),
     ...ixs.map((ix) =>
       helper.accessor((r) => r.perIx.get(ix.id)?.totalSpeed, {
         id: `ix-${ix.id}`,
@@ -145,7 +147,8 @@ export function PresenceTable({
   const [sorting, setSorting] = useState<SortingState>([])
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 50 })
 
-  const columns = useMemo(() => buildColumns(ixs), [ixs])
+  const showPresent = ixs.length > 1 && (filter === 'all' || filter.startsWith('missing:'))
+  const columns = useMemo(() => buildColumns(ixs, showPresent), [ixs, showPresent])
   const all = useMemo(() => toPresenceData(rows, nets), [rows, nets])
   const data = useMemo(() => applyFilters(all, text, filter, ixs.length), [all, text, filter, ixs.length])
 
@@ -211,7 +214,10 @@ export function PresenceTable({
           aria-label="Filter by presence"
           value={filter}
           onChange={(e) => {
-            setFilter(e.target.value as Filter)
+            const next = e.target.value as Filter
+            setFilter(next)
+            if (next === 'at-all' || next.startsWith('only:'))
+              setSorting((st) => st.filter((x) => x.id !== 'presentCount'))
             setPagination((p) => ({ ...p, pageIndex: 0 }))
           }}
         >
@@ -233,8 +239,8 @@ export function PresenceTable({
         <span className="muted small num">{fmtInt(total)} shown</span>
       </div>
       <p className="note">
-        Type and policy are self-reported in PeeringDB; a network can list several types. Per-IX cells
-        show port count × and summed port speed.
+        Per-IX cells: number of ports × their combined speed. Type and policy are as each network
+        states in PeeringDB.
       </p>
       <div className="table-scroll">
         <table className="grid">

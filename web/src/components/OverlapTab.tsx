@@ -59,8 +59,7 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
             />
           </SectionHead>
           <p className="note">
-            Cell = distinct ASNs on both the row IX and the column IX, and that as a % of the row IX's
-            members. The diagonal is the member count.
+            Networks on both the row IX and the column IX, and that as a % of the row IX's members.
           </p>
           <div className="table-scroll">
             <table className="grid matrix">
@@ -82,11 +81,17 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
                     <th scope="row" className="sticky-col">
                       <IxLink id={id}>{name(id)}</IxLink>
                     </th>
-                    {ids.map((col, j) => (
-                      <td key={col} className={i === j ? 'num diag' : 'num'}>
-                        {fmtInt(counts[i][j])} <span className="muted">({fmtPct(pctOfRow[i][j])})</span>
-                      </td>
-                    ))}
+                    {ids.map((col, j) =>
+                      i === j ? (
+                        <td key={col} className="num diag muted" title={`${name(id)} members`}>
+                          {fmtInt(counts[i][j])} members
+                        </td>
+                      ) : (
+                        <td key={col} className="num">
+                          {fmtInt(counts[i][j])} <span className="muted">({fmtPct(pctOfRow[i][j])})</span>
+                        </td>
+                      ),
+                    )}
                   </tr>
                 ))}
               </tbody>
