@@ -1,18 +1,13 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { IxDetail, NetsFile } from '../data/types'
 import type { Resource } from '../data/load'
 import { fmtInt, fmtPct } from '../lib/format'
-import { computeOverlap } from '../lib/overlap'
+import { heat } from '../lib/chartScale'
+import { useIxOrdinal } from '../lib/ixOrderContext'
+import { computeOverlap, intersections, NO_PRESENCE_FILTER, type PresenceFilter } from '../lib/overlap'
 import { CsvButton, ErrorBox, IxLink, SectionHead, IxHead, ScrollBox } from './common'
 import { PresenceTable } from './PresenceTable'
-import { useIxOrdinal } from './ixOrder'
-
-/** Cell shading for a row-% overlap. Capped at 60% ink so the number on top stays readable. */
-export function heat(pct: number | null): CSSProperties | undefined {
-  if (pct === null) return undefined
-  const mix = Math.round(Math.min(Math.max(pct, 0), 100) * 0.6)
-  return { background: `color-mix(in oklab, var(--seq) ${mix}%, var(--bg))` }
-}
+import { UpsetPlot } from './UpsetPlot'
 
 export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<NetsFile> }) {
   const overlap = useMemo(() => computeOverlap(ixs), [ixs])
@@ -22,6 +17,22 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
   const byId = new Map(ixs.map((ix) => [ix.id, ix]))
   const name = (id: number) => byId.get(id)?.name ?? `IX ${id}`
   const { counts, pctOfRow } = overlap.pairwise
+  const sets = useMemo(() => intersections(overlap.presenceRows, overlap.ixIds), [overlap])
+  const [sel, setSel] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
+  const tableRef = useRef<HTMLDivElement>(null)
+
+  // The UpSet column for the current filter, if the filter is exactly one: "member at" these
+  // IXs and "not at" every other selected IX.
+  const activeSet = (() => {
+    const at = ids.filter((id) => sel.at.has(id))
+    const notAt = ids.filter((id) => sel.notAt.has(id))
+    return at.length > 0 && at.length + notAt.length === ids.length ? at : null
+  })()
+  const selectSet = (setIds: number[] | null) => {
+    if (setIds === null) return setSel(NO_PRESENCE_FILTER)
+    setSel({ at: new Set(setIds), notAt: new Set(ids.filter((id) => !setIds.includes(id))) })
+    tableRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
     <section>
@@ -53,6 +64,23 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
               </div>
             ))}
           </div>
+
+          <SectionHead title="Exact overlaps" />
+          <p className="note">
+            Each column counts the networks on exactly the IXs with a filled dot, and on none of the
+            others, so every network is counted once. Click a column to list those networks below.
+          </p>
+          <UpsetPlot
+            ixs={ids.map((id) => ({
+              id,
+              ordinal: ordOf(id),
+              name: name(id),
+              members: counts[ids.indexOf(id)][ids.indexOf(id)],
+            }))}
+            sets={sets}
+            selected={activeSet}
+            onSelect={selectSet}
+          />
 
           <SectionHead title="Pairwise overlap">
             <CsvButton
@@ -114,7 +142,9 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
         </>
       )}
 
-      <PresenceTable ixs={ixs} rows={overlap.presenceRows} nets={netsValue} />
+      <div ref={tableRef}>
+        <PresenceTable ixs={ixs} rows={overlap.presenceRows} nets={netsValue} sel={sel} onSelChange={setSel} />
+      </div>
     </section>
   )
 }

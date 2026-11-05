@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { makeIx, net, port } from '../lib/testFixtures'
-import { heat, OverlapTab } from './OverlapTab'
+import { heat } from '../lib/chartScale'
+import { OverlapTab } from './OverlapTab'
 
 const a = makeIx(1, [port(65001), port(65002)])
 const b = makeIx(2, [port(65001), port(65003)])
@@ -59,5 +60,23 @@ describe('OverlapTab', () => {
     expect(screen.getByText(/^Member at/)).toHaveTextContent('Member at IX1, IX2, IX3')
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(shown()).toBe('4 shown')
+  })
+
+  test('clicking an UpSet column filters the member table to exactly that combination', () => {
+    const c = makeIx(3, [port(65001), port(65002), port(65004)])
+    render(<OverlapTab ixs={[a, b, c]} nets={nets} />)
+    const shown = () => screen.getByText(/shown$/).textContent
+    // 65001: all three · 65002: IX1+IX3 · 65003: IX2 · 65004: IX3
+    const col = screen.getByRole('button', { name: 'IX1 + IX3 only: 1 network' })
+    fireEvent.click(col)
+    expect(col).toHaveAttribute('aria-pressed', 'true')
+    expect(shown()).toBe('1 shown')
+    expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
+    expect(screen.getByText(/^Member at/)).toHaveTextContent('Member at IX1, IX3')
+    // clicking it again clears the filter
+    fireEvent.click(col)
+    expect(col).toHaveAttribute('aria-pressed', 'false')
+    expect(shown()).toBe('4 shown')
+    expect(screen.getByRole('button', { name: 'All 3: 1 network' })).toBeInTheDocument()
   })
 })

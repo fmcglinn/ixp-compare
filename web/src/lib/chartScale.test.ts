@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { rampStep } from './SpeedMix'
+import { rampStep } from './chartScale'
 
 describe('rampStep', () => {
   test('spreads speeds from lightest (1) to darkest (9)', () => {

@@ -4,7 +4,8 @@ import type { CsvCell } from '../lib/csv'
 import { fmtDate, fmtInt, fmtPct, fmtSpeed, stated } from '../lib/format'
 import { ixMetrics, NOT_STATED, type IxMetrics } from '../lib/metrics'
 import { CsvButton, IxLink, NotStated, SectionHead, Stated, UrlValue, IxHead, ScrollBox } from './common'
-import { useIxOrdinal } from './ixOrder'
+import { barWidths } from '../lib/chartScale'
+import { useIxOrdinal } from '../lib/ixOrderContext'
 import { ixColor } from '../lib/ixColor'
 
 interface Row {
@@ -17,12 +18,6 @@ interface Row {
   csv: (ix: IxDetail, m: IxMetrics) => CsvCell
   /** Draw a bar under the value: scaled to the largest IX in the row, or to 0-100 for a %. */
   bar?: { value: (m: IxMetrics) => number | null; scale: 'row' | 'pct' }
-}
-
-/** Bar width (0-100) for each IX's value; null where there is no value to draw. */
-export function barWidths(values: (number | null)[], scale: 'row' | 'pct'): (number | null)[] {
-  const max = scale === 'pct' ? 100 : Math.max(0, ...values.filter((v): v is number => v !== null))
-  return values.map((v) => (v === null ? null : max === 0 ? 0 : Math.min(100, (v / max) * 100)))
 }
 
 /** One value per peering LAN; "Not stated" when there are none or the value is null. */

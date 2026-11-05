@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
-import { IxOrderProvider, useIxOrdinal } from './ixOrder'
+import { useIxOrdinal } from '../lib/ixOrderContext'
+import { IxOrderProvider } from './ixOrder'
 
 function Ords({ ids }: { ids: number[] }) {
   const ordOf = useIxOrdinal(ids.map((id) => ({ id })))

@@ -961,3 +961,127 @@ table.fac td {
   height: 100%;
   border-radius: 0 2px 2px 0;
 }
+
+/* UpSet plot: set sizes on the left, one clickable column per exact intersection. */
+.upset {
+  margin: 4px 0 12px;
+}
+.upset-scroll {
+  display: flex;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.upset-sets {
+  flex: none;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+  padding-right: 8px;
+  font-size: 0.85em;
+}
+.upset-set {
+  display: grid;
+  grid-template-columns: 3.6em 48px auto minmax(0, 10em);
+  gap: 5px;
+  align-items: center;
+}
+.upset-size {
+  text-align: right;
+  color: var(--muted);
+}
+.upset-size-bar {
+  display: flex;
+  justify-content: flex-end;
+  height: 8px;
+}
+.upset-size-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px 0 0 4px;
+}
+.upset-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upset-cols {
+  list-style: none;
+  display: flex;
+  margin: 0;
+  padding: 0;
+}
+.upset-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.upset-col:hover,
+.upset-col:focus-visible {
+  background: var(--surface-2);
+}
+.upset-col.active {
+  background: var(--highlight);
+}
+.upset-bar-area {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+}
+.upset-count {
+  font-size: 0.72em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.upset-bar {
+  display: block;
+  width: 18px;
+  background: var(--seq);
+  border-radius: 4px 4px 0 0;
+}
+.upset-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+.upset-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+}
+.upset-dot.on {
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--fg);
+  width: 13px;
+  height: 13px;
+}
+.upset-link {
+  position: absolute;
+  left: 17px;
+  width: 2px;
+  background: var(--fg);
+}
+@media (max-width: 560px) {
+  /* Narrow screens: set sizes are in the Summary cards and the diagonal, so drop them here. */
+  .upset-set {
+    grid-template-columns: auto minmax(0, 6.5em);
+  }
+  .upset-size,
+  .upset-size-bar {
+    display: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { atAll, computeOverlap, onlyAt, pairwise, presenceRows } from './overlap'
+import { atAll, computeOverlap, intersections, onlyAt, pairwise, presenceRows } from './overlap'
 import { makeIx, port } from './testFixtures'
 
 // IX 10: AS1 (two ports), AS2, AS3
@@ -102,5 +102,32 @@ describe('computeOverlap', () => {
       [2, 3],
     ])
     expect(o.presenceRows).toHaveLength(4)
+  })
+})
+
+describe('intersections', () => {
+  // 1: on A,B,C · 2: A,B · 3: A · 4: A · 5: C · 6: B,C
+  const A = makeIx(1, [port(1), port(2), port(3), port(4), port(4)])
+  const B = makeIx(2, [port(1), port(2), port(6)])
+  const C = makeIx(3, [port(1), port(5), port(6)])
+  const ids = [1, 2, 3]
+  const result = intersections(presenceRows([A, B, C]), ids)
+
+  test('each ASN counts once, under its exact set of IXs', () => {
+    expect(result).toEqual([
+      { ixIds: [1], count: 2 },
+      { ixIds: [3], count: 1 },
+      { ixIds: [1, 2], count: 1 },
+      { ixIds: [2, 3], count: 1 },
+      { ixIds: [1, 2, 3], count: 1 },
+    ])
+  })
+
+  test('counts add up to the distinct ASNs across all IXs', () => {
+    expect(result.reduce((n, x) => n + x.count, 0)).toBe(6)
+  })
+
+  test('a single IX gives one intersection with all its members', () => {
+    expect(intersections(presenceRows([A]), [1])).toEqual([{ ixIds: [1], count: 4 }])
   })
 })

@@ -123,3 +123,43 @@ export function computeOverlap(ixs: IxDetail[]): OverlapResult {
     presenceRows: presenceRows(unique),
   }
 }
+
+export interface Intersection {
+  /** The selected IXs these ASNs are on, in selection order. They are on none of the others. */
+  ixIds: number[]
+  count: number
+}
+
+/**
+ * Exact (disjoint) intersections: every ASN counts once, under the precise set of selected IXs
+ * it is on. Counts add up to the number of distinct ASNs across all selected IXs.
+ * Ordered by count desc, then fewer IXs first, then selection order.
+ */
+export function intersections(rows: PresenceRow[], ixIds: number[]): Intersection[] {
+  const bySig = new Map<string, Intersection>()
+  for (const r of rows) {
+    const present = ixIds.filter((id) => r.perIx.get(id))
+    if (present.length === 0) continue
+    const sig = present.join(',')
+    const hit = bySig.get(sig)
+    if (hit) hit.count++
+    else bySig.set(sig, { ixIds: present, count: 1 })
+  }
+  const pos = (x: Intersection) => x.ixIds.map((id) => ixIds.indexOf(id))
+  return [...bySig.values()].sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count
+    if (a.ixIds.length !== b.ixIds.length) return a.ixIds.length - b.ixIds.length
+    const pa = pos(a)
+    const pb = pos(b)
+    for (let i = 0; i < pa.length; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i]
+    return 0
+  })
+}
+
+/** Presence filter: a row must be a member at every IX in `at` and at none in `notAt`. */
+export interface PresenceFilter {
+  at: ReadonlySet<number>
+  notAt: ReadonlySet<number>
+}
+
+export const NO_PRESENCE_FILTER: PresenceFilter = { at: new Set(), notAt: new Set() }

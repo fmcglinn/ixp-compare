@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { makeIx, port } from '../lib/testFixtures'
-import { barWidths, OverviewTab } from './OverviewTab'
+import { barWidths } from '../lib/chartScale'
+import { OverviewTab } from './OverviewTab'
 
 function rowCells(label: string): HTMLElement[] {
   const th = screen.getByRole('rowheader', { name: label })

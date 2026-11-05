@@ -1,8 +1,6 @@
+import { rampStep } from '../lib/chartScale'
 import { fmtInt } from '../lib/format'
 import { IxSwatch } from './ixOrder'
-
-/** Sequential steps defined in index.css as --sq-1 (lightest) .. --sq-9 (darkest). */
-const STEPS = 9
 
 export interface MixSegment {
   key: string
@@ -16,12 +14,6 @@ export interface MixRow {
   ordinal: number
   name: string
   segments: MixSegment[]
-}
-
-/** Step for the i-th of n ordered speeds: spread across the ramp, slower = lighter. */
-export function rampStep(i: number, n: number): number {
-  if (n <= 1) return Math.ceil(STEPS / 2)
-  return 1 + Math.round((i * (STEPS - 1)) / (n - 1))
 }
 
 const OTHER = 'other'

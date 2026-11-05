@@ -21,7 +21,8 @@ import { fmtInt, fmtSpeed } from '../lib/format'
 import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import type { IxPresence, PresenceRow } from '../lib/overlap'
 import { AsnLink, CsvButton, IxHead, NotStated, ScrollBox, SectionHead } from './common'
-import { useIxOrdinal } from './ixOrder'
+import { useIxOrdinal } from '../lib/ixOrderContext'
+import { NO_PRESENCE_FILTER, type PresenceFilter } from '../lib/overlap'
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -41,11 +42,6 @@ export interface PresenceData {
   perIx: Map<number, IxPresence | null>
 }
 
-/** Presence filter: a row must be a member at every IX in `at` and at none in `notAt`. */
-export interface PresenceFilter {
-  at: ReadonlySet<number>
-  notAt: ReadonlySet<number>
-}
 
 const helper = createColumnHelper<typeof features, PresenceData>()
 
@@ -265,18 +261,22 @@ function cellClass(meta: unknown): string | undefined {
 
 const sortMark = { asc: ' ▲', desc: ' ▼' } as const
 
+/** The presence filter is controlled by the parent, so other views (the UpSet plot) can set it. */
 export function PresenceTable({
   ixs,
   rows,
   nets,
+  sel,
+  onSelChange,
 }: {
   ixs: IxDetail[]
   rows: PresenceRow[]
   nets: NetsFile | null
+  sel: PresenceFilter
+  onSelChange: (sel: PresenceFilter) => void
 }) {
   const [text, setText] = useState('')
-  const [atSel, setAtSel] = useState<ReadonlySet<number>>(new Set())
-  const [notAtSel, setNotAtSel] = useState<ReadonlySet<number>>(new Set())
+  const { at: atSel, notAt: notAtSel } = sel
   const [sorting, setSorting] = useState<SortingState>([])
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 50 })
 
@@ -296,6 +296,15 @@ export function PresenceTable({
     () => buildColumns(ixs, ordKey.split(',').map(Number), showPresent),
     [ixs, ordKey, showPresent],
   )
+  // Whoever changed the filter (menu, Clear, or the UpSet plot): back to page 1, and drop a
+  // "Present" sort once that column is hidden. Adjusted during render, not in an effect.
+  const selKey = `${[...filter.at].join(',')}|${[...filter.notAt].join(',')}`
+  const [seenSel, setSeenSel] = useState(selKey)
+  if (seenSel !== selKey) {
+    setSeenSel(selKey)
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+    if (!showPresent) setSorting((st) => st.filter((x) => x.id !== 'presentCount'))
+  }
   const all = useMemo(() => toPresenceData(rows, nets), [rows, nets])
   const data = useMemo(() => applyFilters(all, text, filter), [all, text, filter])
 
@@ -307,16 +316,9 @@ export function PresenceTable({
       mine.add(id)
       other.delete(id) // "member at" and "not at" the same IX can't both hold
     } else mine.delete(id)
-    setAtSel(at)
-    setNotAtSel(notAt)
-    if (at.size + notAt.size >= ixs.length) setSorting((st) => st.filter((x) => x.id !== 'presentCount'))
-    setPagination((p) => ({ ...p, pageIndex: 0 }))
+    onSelChange({ at, notAt })
   }
-  const clearPresence = () => {
-    setAtSel(new Set())
-    setNotAtSel(new Set())
-    setPagination((p) => ({ ...p, pageIndex: 0 }))
-  }
+  const clearPresence = () => onSelChange(NO_PRESENCE_FILTER)
 
   const table = useTable({
     features,
