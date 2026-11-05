@@ -18,8 +18,9 @@
   font-size: 14px;
 }
 
+/* Dark palette: follows the OS unless the viewer picked light; or forced via the toggle. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #121316;
     --fg: #e8e8ea;
     --muted: #9aa0a6;
@@ -33,7 +34,29 @@
     --error-fg: #ffb4b4;
     --highlight: #2e2a14;
     --not-stated: #d9b54a;
+    color-scheme: dark;
   }
+}
+
+:root[data-theme='dark'] {
+  --bg: #121316;
+  --fg: #e8e8ea;
+  --muted: #9aa0a6;
+  --border: #2f3237;
+  --accent: #6b9bff;
+  --surface: #1a1c20;
+  --surface-2: #23262b;
+  --bar: #5b8def;
+  --bar-track: #2a2d33;
+  --error-bg: #3a1717;
+  --error-fg: #ffb4b4;
+  --highlight: #2e2a14;
+  --not-stated: #d9b54a;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 *,
@@ -65,6 +88,20 @@ a {
   align-items: baseline;
   gap: 4px 12px;
   margin-bottom: 8px;
+}
+.theme-toggle {
+  margin-left: auto;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  background: var(--surface-2);
 }
 .header h1 {
   font-size: 1.25rem;

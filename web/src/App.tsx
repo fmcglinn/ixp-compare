@@ -8,6 +8,7 @@ import { IxPicker } from './components/IxPicker'
 import { OverlapTab } from './components/OverlapTab'
 import { OverviewTab } from './components/OverviewTab'
 import { loadIndex, loadMeta, loadNets, useIxDetails, useResource } from './data/load'
+import { ThemeToggle } from './components/ThemeToggle'
 import { parseUrlState, serializeUrlState } from './lib/urlState'
 
 const TABS = [
@@ -79,6 +80,7 @@ function App() {
       <header className="header">
         <h1>IXP Compare</h1>
         <span className="muted small">Compare Internet Exchanges using PeeringDB data</span>
+        <ThemeToggle />
       </header>
 
       {index.status === 'loading' && <Loading what="IX index" />}
