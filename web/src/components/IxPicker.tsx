@@ -4,8 +4,6 @@ import { fmtInt } from '../lib/format'
 import { metroSuggestions, reasonLabel, searchIndex } from '../lib/suggest'
 import { NotStated } from './common'
 
-const SUGGEST_SHOWN = 12
-
 function Place({ ix }: { ix: IxIndexEntry }) {
   return (
     <span className="muted">
@@ -24,14 +22,13 @@ export function IxPicker({
   onChange: (ids: number[]) => void
 }) {
   const [query, setQuery] = useState('')
-  const [showAll, setShowAll] = useState(false)
+  const [showSuggest, setShowSuggest] = useState(false)
   const byId = useMemo(() => new Map(index.map((e) => [e.id, e])), [index])
   const results = useMemo(
     () => searchIndex(index, query).filter((e) => !selected.includes(e.id)),
     [index, query, selected],
   )
   const suggestions = useMemo(() => metroSuggestions(index, selected), [index, selected])
-  const shown = showAll ? suggestions : suggestions.slice(0, SUGGEST_SHOWN)
 
   const add = (id: number) => {
     if (!selected.includes(id)) onChange([...selected, id])
@@ -109,23 +106,32 @@ export function IxPicker({
 
       {selected.length > 0 && suggestions.length > 0 && (
         <div className="suggestions">
-          <div className="muted small">
-            Same metro (exact city + country, or a shared PeeringDB campus):
-          </div>
-          <ul aria-label="Suggestions">
-            {shown.map((s) => (
-              <li key={s.ix.id}>
-                <button type="button" className="suggestion" onClick={() => add(s.ix.id)}>
-                  + {s.ix.name} <span className="num muted">{fmtInt(s.ix.net_count)}</span>
-                </button>{' '}
-                <span className="reason">{s.reasons.map(reasonLabel).join(' · ')}</span>
-              </li>
-            ))}
-          </ul>
-          {suggestions.length > SUGGEST_SHOWN && (
-            <button type="button" className="btn-link small" onClick={() => setShowAll(!showAll)}>
-              {showAll ? 'Show fewer' : `Show all ${suggestions.length}`}
-            </button>
+          <button
+            type="button"
+            className="btn-link small"
+            aria-expanded={showSuggest}
+            onClick={() => setShowSuggest(!showSuggest)}
+          >
+            {showSuggest ? '▾' : '▸'} {fmtInt(suggestions.length)} more IX{suggestions.length === 1 ? '' : 's'} in
+            the same metro
+          </button>{' '}
+          <span className="muted small">(exact city + country, or a shared PeeringDB campus)</span>
+          {showSuggest && (
+            <ul aria-label="Suggestions">
+              {suggestions.map((s) => (
+                <li key={s.ix.id}>
+                  <button
+                    type="button"
+                    className="suggestion"
+                    title={s.reasons.map(reasonLabel).join(' · ')}
+                    onClick={() => add(s.ix.id)}
+                  >
+                    + {s.ix.name} <span className="num muted">{fmtInt(s.ix.net_count)}</span>
+                  </button>
+                  <span className="sr-only"> ({s.reasons.map(reasonLabel).join(' · ')})</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}

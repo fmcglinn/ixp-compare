@@ -6,12 +6,14 @@ import { IxPicker } from './IxPicker'
 describe('IxPicker suggestions', () => {
   test('suggest only exact city+country or shared campus, labelled, never near-miss cities', () => {
     render(<IxPicker index={frankfurtIndex} selected={[31]} onChange={() => {}} />)
+    expect(screen.queryByRole('list', { name: 'Suggestions' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /3 more IXs in the same metro/ }))
     const list = screen.getByRole('list', { name: 'Suggestions' })
     const items = within(list).getAllByRole('listitem')
     expect(items.map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/^\+ NL-ix.*shared campus$/),
-      expect.stringMatching(/^\+ Equinix Frankfurt.*same city: Frankfurt, DE · shared campus$/),
-      expect.stringMatching(/^\+ KleyReX.*same city: Frankfurt, DE$/),
+      expect.stringMatching(/^\+ NL-ix.*\(shared campus\)$/),
+      expect.stringMatching(/^\+ Equinix Frankfurt.*\(same city: Frankfurt, DE · shared campus\)$/),
+      expect.stringMatching(/^\+ KleyReX.*\(same city: Frankfurt, DE\)$/),
     ])
     expect(within(list).queryByText(/LOCIX/)).toBeNull()
     expect(within(list).queryByText(/Lowercase IX/)).toBeNull()
@@ -20,6 +22,7 @@ describe('IxPicker suggestions', () => {
   test('clicking a suggestion appends it in selection order', () => {
     const onChange = vi.fn()
     render(<IxPicker index={frankfurtIndex} selected={[31]} onChange={onChange} />)
+    fireEvent.click(screen.getByRole('button', { name: /more IXs in the same metro/ }))
     fireEvent.click(screen.getByRole('button', { name: /KleyReX/ }))
     expect(onChange).toHaveBeenCalledWith([31, 123])
   })
