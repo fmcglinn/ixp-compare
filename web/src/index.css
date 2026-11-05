@@ -1151,3 +1151,60 @@ table.fac.fac-shared th:nth-child(4) { width: 20%; }
   gap: 6px;
   flex-wrap: wrap;
 }
+
+/* My ASN: per-IX bar of new reach (blue) and already shared (grey) on one scale. */
+.reach-chart {
+  margin: 8px 0 12px;
+  max-width: 900px;
+}
+.reach-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.reach-row {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 6.5em;
+  gap: 10px;
+  align-items: center;
+  padding: 2px 0;
+  font-size: 0.85em;
+}
+.reach-bar {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+}
+.reach-seg {
+  display: block;
+  min-width: 2px;
+}
+.reach-seg:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.reach-seg:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.reach-seg:only-child {
+  border-radius: 4px;
+}
+.reach-seg:hover {
+  outline: 2px solid var(--fg);
+  outline-offset: -1px;
+}
+.reach-seg.new,
+.reach-key.new {
+  background: var(--seq);
+}
+.reach-seg.shared,
+.reach-key.shared {
+  background: var(--mix-other);
+}
+@media (max-width: 560px) {
+  .reach-row {
+    grid-template-columns: minmax(0, 1fr) 6.5em;
+  }
+  .reach-row .mix-name {
+    grid-column: 1 / -1;
+  }
+}

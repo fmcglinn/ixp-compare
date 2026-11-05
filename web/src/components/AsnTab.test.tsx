@@ -15,4 +15,14 @@ describe('AsnTab', () => {
     expect(screen.getByRole('button', { name: /New reach at IX2 \(1\)/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /CSV/ })).toHaveLength(2)
   })
+
+  test('reach chart splits each IX into new reach and already shared networks', () => {
+    render(<AsnTab ixs={[a, b]} nets={nets} asn={65001} onAsnChange={() => {}} />)
+    expect(screen.getByRole('img', { name: 'IX1, Already shared: 1 network' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /IX1, New reach/ })).toBeNull()
+    expect(screen.getByRole('img', { name: 'IX2, New reach: 1 network' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX2, Already shared: 1 network' })).toBeInTheDocument()
+    // policy bars: AS65003 states no policy, so it is IX2's whole new reach under "Not stated"
+    expect(screen.getByLabelText('IX2, Not stated: 1 (100.0%)')).toBeInTheDocument()
+  })
 })

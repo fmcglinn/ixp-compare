@@ -5,7 +5,12 @@ import type { CsvCell } from '../lib/csv'
 import { fmtInt } from '../lib/format'
 import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import { parseAsn } from '../lib/urlState'
+import { sharedKeyOrder } from '../lib/compositionOrder'
+import { useIxOrdinal } from '../lib/ixOrderContext'
 import { AsnLink, CsvButton, IxLink, NotStated, SectionHead, ScrollBox } from './common'
+import { GroupedBars, type BarGroup } from './GroupedBars'
+import { IxSwatch } from './ixOrder'
+import { ReachBars } from './ReachBars'
 
 const cellText = (v: string) => (v === NOT_STATED ? <NotStated /> : v)
 
@@ -76,6 +81,22 @@ export function AsnTab({
   const invalid = text.trim() !== '' && parseAsn(text) === null
   const view = useMemo(() => (asn === null ? null : asnView(asn, nets, ixs)), [asn, nets, ixs])
   const ids = ixs.map((ix) => ix.id)
+  const ordOf = useIxOrdinal(ixs)
+
+  const policyGroups = (): BarGroup[] => {
+    if (view?.kind !== 'ok') return []
+    const comps = view.perIx.map((v) => v.newReachByPolicy)
+    return sharedKeyOrder(comps).map((key) => ({
+      key,
+      label: cellText(key),
+      text: key,
+      bars: view.perIx.map((v, i) => {
+        const e = v.newReachByPolicy.entries.find((x) => x.key === key)
+        return { ixId: v.ixId, ordinal: ordOf(v.ixId), name: ixs[i].name, count: e?.count ?? 0, pct: e?.pct ?? 0 }
+      }),
+    }))
+  }
+  const anyNewReach = view?.kind === 'ok' && view.perIx.some((v) => v.newReach.length > 0)
 
   return (
     <section>
@@ -137,6 +158,22 @@ export function AsnTab({
             <strong>Already shared</strong>: IX members you already meet at one of your current IXs.{' '}
             <strong>New reach</strong>: members you meet nowhere today. Matched by ASN.
           </p>
+          <ReachBars
+            rows={view.perIx.map((v, i) => ({
+              ixId: v.ixId,
+              ordinal: ordOf(v.ixId),
+              name: ixs[i].name,
+              newReach: v.newReach.length,
+              shared: v.alreadyShared.length,
+            }))}
+          />
+          {anyNewReach && (
+            <div className="comp-field">
+              <h4 title="Peering policy as each network states in PeeringDB">New reach by peering policy</h4>
+              <p className="note">Each bar is that IX's share of its own new reach.</p>
+              <GroupedBars groups={policyGroups()} label="New reach by policy" unit="network" />
+            </div>
+          )}
           <ScrollBox>
             <table className="grid">
               <thead>
@@ -161,7 +198,10 @@ export function AsnTab({
                 {view.perIx.map((v, i) => (
                   <tr key={v.ixId}>
                     <td>
-                      <IxLink id={v.ixId}>{ixs[i].name}</IxLink>
+                      <span className="ix-head-wrap">
+                        <IxSwatch ordinal={ordOf(v.ixId)} />
+                        <IxLink id={v.ixId}>{ixs[i].name}</IxLink>
+                      </span>
                     </td>
                     <td>{v.alreadyOnThisIx ? 'Yes' : 'No'}</td>
                     <td className="num">{fmtInt(v.members.length)}</td>
