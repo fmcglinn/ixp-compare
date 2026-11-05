@@ -1,7 +1,8 @@
 # ixp-compare
 
 Compare any number of Internet Exchange Points side by side using a local copy of PeeringDB.
-The site is fully static, built from that copy, and hosted on Cloudflare Pages.
+The site is fully static, built from that copy, and served from Cloudflare Workers static assets:
+https://ixp-compare.geekinside.workers.dev
 
 Tabs: **Overview** · **Overlap** (N-way, by ASN) · **Composition** · **Facilities** · **My ASN**.
 State lives in the URL (`?ix=26,31,171&tab=overlap&asn=AS64496`), and every table exports to CSV.
@@ -21,7 +22,8 @@ State lives in the URL (`?ix=26,31,171&tab=overlap&asn=AS64496`), and every tabl
 | `sync/export.py` | SQLite (django_peeringdb schema) → `web/public/data/*.json` |
 | `sync/tests/` | Exporter tests (pytest) |
 | `web/` | Vite + React + TS app; contract in `web/src/data/types.ts` |
-| `.github/workflows/sync-deploy.yml` | Daily sync → test → build → `wrangler pages deploy` |
+| `wrangler.jsonc` | Cloudflare config: static assets from `web/dist`, no Worker script |
+| `.github/workflows/sync-deploy.yml` | Daily sync → test → build → `wrangler deploy` |
 
 ## Local setup
 
@@ -42,13 +44,14 @@ Anonymous sync works.
 cd web && npm test && npx tsc -b && npx oxlint
 ```
 
-## Deploy (GitHub Actions → Cloudflare Pages)
+## Deploy (GitHub Actions → Cloudflare Workers static assets)
 
 Repo secrets:
 
-- `CLOUDFLARE_API_TOKEN`: Pages edit permission
+- `CLOUDFLARE_API_TOKEN`: account-scoped token with **Workers Scripts: Edit**
 - `CLOUDFLARE_ACCOUNT_ID`
 - `PEERINGDB_API_KEY`: optional
 
-Create a Pages project named `ixp-compare` (Direct Upload). The workflow caches the SQLite between runs,
-so daily syncs are incremental.
+Manual deploy (needs `CLOUDFLARE_ACCOUNT_ID` in `.env`):
+`npm --prefix web run build && npx --prefix web wrangler deploy`.
+The workflow caches the PeeringDB SQLite between runs, so daily syncs are incremental.

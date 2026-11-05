@@ -1,0 +1,13 @@
+{
+  "$schema": "./web/node_modules/wrangler/config-schema.json",
+  // Static site served from Workers static assets (no Worker script).
+  "name": "ixp-compare",
+  // account_id comes from the CLOUDFLARE_ACCOUNT_ID env var (.env locally, a repo secret in CI).
+  "compatibility_date": "2026-11-03",
+  "assets": {
+    "directory": "./web/dist",
+    // Missing files (e.g. an unknown /data/ix/<id>.json) must 404, not fall back to index.html,
+    // so the app can show a real error instead of failing to parse HTML as JSON.
+    "not_found_handling": "none"
+  }
+}
