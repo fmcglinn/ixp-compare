@@ -6,6 +6,8 @@ import {
   formatMbps,
   ixMetrics,
   speedDistribution,
+  speedLabel,
+  splitSpeeds,
 } from './metrics'
 import { makeIx, net, port } from './testFixtures'
 
@@ -178,5 +180,40 @@ describe('formatMbps', () => {
     [999999, '1 Tbps'],
   ])('%d -> %s', (mbps, out) => {
     expect(formatMbps(mbps)).toBe(out)
+  })
+})
+
+describe('speedLabel', () => {
+  test.each([
+    [0, '0 Mbps'],
+    [100, '100 Mbps'],
+    [1000, '1 Gbps'],
+    [1024, '1,024 Mbps'],
+    [1500, '1.5 Gbps'],
+    [2048, '2,048 Mbps'],
+    [10000, '10 Gbps'],
+    [10024, '10,024 Mbps'],
+    [10240, '10,240 Mbps'],
+    [400000, '400 Gbps'],
+    [1200000, '1.2 Tbps'],
+  ])('%d -> %s', (mbps, out) => expect(speedLabel(mbps)).toBe(out))
+
+  test('distinct stated speeds never share a label', () => {
+    const speeds = [1000, 1024, 2000, 2048, 10000, 10024, 10240]
+    expect(new Set(speeds.map(speedLabel)).size).toBe(speeds.length)
+  })
+})
+
+describe('splitSpeeds', () => {
+  test('a speed is common if it reaches minPct at any IX', () => {
+    const a = [
+      { speedMbps: 1000, count: 50, pct: 50 },
+      { speedMbps: 1024, count: 1, pct: 0.5 },
+    ]
+    const b = [
+      { speedMbps: 1024, count: 5, pct: 5 },
+      { speedMbps: 9000, count: 1, pct: 0.2 },
+    ]
+    expect(splitSpeeds([a, b])).toEqual({ main: [1000, 1024], other: [9000] })
   })
 })

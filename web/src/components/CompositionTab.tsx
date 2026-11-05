@@ -1,11 +1,13 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { IxDetail, NetsFile } from '../data/types'
 import type { CsvCell } from '../lib/csv'
-import { fmtInt, fmtSpeed } from '../lib/format'
+import { fmtInt } from '../lib/format'
 import {
   compositionBy,
   NOT_STATED,
   speedDistribution,
+  speedLabel,
+  splitSpeeds,
   type CompositionField,
 } from '../lib/metrics'
 import { sharedKeyOrder } from '../lib/compositionOrder'
@@ -55,10 +57,11 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       }),
     [ixs, nets],
   )
+  const [allSpeeds, setAllSpeeds] = useState(false)
   const speeds = useMemo(() => {
     const dists = ixs.map(speedDistribution)
-    const all = [...new Set(dists.flatMap((d) => d.map((b) => b.speedMbps)))].sort((a, b) => a - b)
-    return { dists, all }
+    const split = splitSpeeds(dists)
+    return { dists, ...split, all: [...split.main, ...split.other].sort((a, b) => a - b) }
   }, [ixs])
 
   const csvRows = (): CsvCell[][] => [
@@ -93,19 +96,15 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         />
       </SectionHead>
       <p className="note">
-        Member networks (distinct ASNs) split by fields that are self-reported in PeeringDB. Networks
-        that leave a field empty are counted as “Not stated”.
+        Member networks (distinct ASNs), by what each network states about itself in PeeringDB. Empty
+        fields count as “Not stated”.
       </p>
 
       {data.map((f) => (
         <div key={f.field} className="comp-field">
-          <h4>
-            {f.title} <span className="muted small">({f.pdb}, self-reported in PeeringDB)</span>
-          </h4>
+          <h4 title={`PeeringDB field: ${f.pdb}`}>{f.title}</h4>
           {f.comps[0]?.multiValued && (
-            <p className="note">
-              A network can list several types, so the percentages can add up to more than 100%.
-            </p>
+            <p className="note">Networks can list several types, so totals can exceed 100%.</p>
           )}
           <div className="comp-grid">
             {ixs.map((ix, i) => {
@@ -129,16 +128,35 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       ))}
 
       <div className="comp-field">
-        <h4>
-          Port speed distribution <span className="muted small">(per netixlan row, as stated in PeeringDB)</span>
-        </h4>
+        <h4>Port speed</h4>
+        <p className="note">
+          Per port, as stated in PeeringDB.
+          {speeds.other.length > 0 &&
+            !allSpeeds &&
+            ` Speeds under 1% of ports at every selected IX are grouped as “Other”.`}{' '}
+          {speeds.other.length > 0 && (
+            <button type="button" className="btn-link" aria-expanded={allSpeeds} onClick={() => setAllSpeeds(!allSpeeds)}>
+              {allSpeeds ? 'Group rare speeds' : `Show all ${fmtInt(speeds.all.length)} speeds`}
+            </button>
+          )}
+        </p>
         <div className="comp-grid">
           {ixs.map((ix, i) => {
             const d = speeds.dists[i]
-            const bars = speeds.all.map((s) => {
+            const bar = (s: number): Bar => {
               const b = d.find((x) => x.speedMbps === s)
-              return { key: String(s), label: fmtSpeed(s), count: b?.count ?? 0, pct: b?.pct ?? 0 }
-            })
+              return { key: String(s), label: speedLabel(s), count: b?.count ?? 0, pct: b?.pct ?? 0 }
+            }
+            const bars = (allSpeeds ? speeds.all : speeds.main).map(bar)
+            if (!allSpeeds && speeds.other.length > 0) {
+              const rest = speeds.other.map(bar)
+              bars.push({
+                key: 'other',
+                label: <span className="muted">Other ({fmtInt(speeds.other.length)} speeds)</span>,
+                count: rest.reduce((n, b) => n + b.count, 0),
+                pct: rest.reduce((n, b) => n + b.pct, 0),
+              })
+            }
             return (
               <div key={ix.id} className="comp-col">
                 <div className="comp-head">

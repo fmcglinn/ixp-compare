@@ -152,3 +152,32 @@ export function formatMbps(mbps: number): string {
   }
   return `${Math.round(value * 10) / 10} ${UNITS[unit]}`
 }
+
+/**
+ * Label for one stated port speed. Unlike formatMbps it never rounds: speeds that are not a
+ * whole (or one-decimal) number of Gbps/Tbps are shown in Mbps, so 1000 and 1024 stay distinct.
+ */
+export function speedLabel(mbps: number): string {
+  let unit = 0
+  let value = mbps
+  while (unit < UNITS.length - 1 && Math.abs(value) >= 1000) {
+    value /= 1000
+    unit++
+  }
+  if (Number.isInteger(Math.round(value * 1e6) / 1e5)) return `${Math.round(value * 10) / 10} ${UNITS[unit]}`
+  return `${mbps.toLocaleString('en')} Mbps`
+}
+
+export interface SpeedSplit {
+  /** Speeds holding at least `minPct` of ports at one or more of the IXs, ascending. */
+  main: number[]
+  /** Every other stated speed, ascending. */
+  other: number[]
+}
+
+/** Split the union of stated speeds into common and rare ones, across several IXs' distributions. */
+export function splitSpeeds(dists: SpeedBucket[][], minPct = 1): SpeedSplit {
+  const all = [...new Set(dists.flatMap((d) => d.map((b) => b.speedMbps)))].sort((a, b) => a - b)
+  const common = new Set(dists.flatMap((d) => d.filter((b) => b.pct >= minPct).map((b) => b.speedMbps)))
+  return { main: all.filter((s) => common.has(s)), other: all.filter((s) => !common.has(s)) }
+}
