@@ -27,11 +27,14 @@ export function GroupedBars({
   groups,
   label,
   unit,
+  unitPlural,
 }: {
   groups: BarGroup[]
   label?: string
   /** What is counted, singular, for the hover card: "network" or "port". */
   unit: string
+  /** Plural of `unit` when it is not just unit + "s". */
+  unitPlural?: string
 }) {
   const max = Math.max(0, ...groups.flatMap((g) => g.bars.map((b) => b.pct)))
   return (
@@ -50,7 +53,7 @@ export function GroupedBars({
                     ordinal={b.ordinal}
                     name={b.name}
                     what={g.text}
-                    figure={`${countOf(b.count, unit)} (${b.pct.toFixed(1)}%)`}
+                    figure={`${countOf(b.count, unit, unitPlural)} (${b.pct.toFixed(1)}%)`}
                   />
                   <IxSwatch ordinal={b.ordinal} />
                   <span className="bar-track" aria-hidden="true">

@@ -1125,3 +1125,29 @@ table.fac td {
 .has-tip:hover > .chart-tip {
   display: inline-flex;
 }
+
+/* Facilities: one dot column per IX in the shared table. */
+table.fac.fac-shared {
+  table-layout: auto;
+}
+table.fac.fac-shared th:nth-child(1) { width: 28%; }
+table.fac.fac-shared th:nth-child(2) { width: 13%; }
+table.fac.fac-shared th:nth-child(3) { width: 17%; }
+table.fac.fac-shared th:nth-child(4) { width: 20%; }
+.dot-col {
+  width: 3.2em;
+  text-align: center;
+}
+.dot-col .ix-dot {
+  display: inline-block;
+}
+.ix-dot.empty {
+  background: none;
+  border: 1.5px solid var(--border);
+}
+.ix-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
