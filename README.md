@@ -1,8 +1,8 @@
 # ixp-compare
 
 Compare any number of Internet Exchange Points side by side using a local copy of PeeringDB.
-The site is fully static, built from that copy, and served from Cloudflare Workers static assets:
-https://ixp-compare.geekinside.workers.dev
+The site is fully static, built from that copy, and can be served from Cloudflare Workers static assets
+or any static host.
 
 Tabs: **Overview** · **Overlap** (N-way, by ASN) · **Composition** · **Facilities** · **My ASN**.
 State lives in the URL (`?ix=26,31,171&tab=overlap&asn=AS64496`), and every table exports to CSV.
