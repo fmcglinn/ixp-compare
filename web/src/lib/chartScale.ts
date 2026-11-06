@@ -13,13 +13,3 @@ export function barWidths(values: (number | null)[], scale: 'row' | 'pct'): (num
   const max = scale === 'pct' ? 100 : Math.max(0, ...values.filter((v): v is number => v !== null))
   return values.map((v) => (v === null ? null : max === 0 ? 0 : Math.min(100, (v / max) * 100)))
 }
-
-/** Sequential steps defined in index.css as --sq-1 (lightest) .. --sq-9 (darkest). */
-const STEPS = 9
-
-/** Step for the i-th of n ordered speeds: spread across the ramp, slower = lighter. */
-export function rampStep(i: number, n: number): number {
-  if (n <= 1) return Math.ceil(STEPS / 2)
-  return 1 + Math.round((i * (STEPS - 1)) / (n - 1))
-}
-

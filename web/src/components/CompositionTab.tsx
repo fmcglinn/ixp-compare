@@ -12,7 +12,7 @@ import {
   type Composition,
   type CompositionField,
 } from '../lib/metrics'
-import { sharedKeyOrder, TRAFFIC_ORDER, trafficLabel } from '../lib/compositionOrder'
+import { sharedKeyOrder, stackOrder, TRAFFIC_ORDER, trafficLabel, valueSlot } from '../lib/compositionOrder'
 import { CsvButton, IxLink, NotStated, SectionHead } from './common'
 import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
 import { useIxOrdinal } from '../lib/ixOrderContext'
@@ -257,16 +257,14 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             )}
             {stacked ? (
               <StackedMix
-                keys={f.order}
+                // Traffic is a scale, low to high; the other fields get a fixed colour per value.
+                keys={f.field === 'tr' ? f.order : stackOrder(f.field, f.order)}
                 labels={new Map(f.order.map((k) => [k, keyText(f.field, k)]))}
-                // Not stated, and for traffic any value outside PeeringDB's ranges, sits off the scale.
-                neutralKeys={f.order.filter((k) =>
-                  f.field === 'tr' ? !TRAFFIC_ORDER.includes(k) : k === NOT_STATED,
-                )}
+                // Not stated, and any traffic value outside PeeringDB's ranges, sits off the scale.
+                neutralKeys={f.order.filter((k) => !TRAFFIC_ORDER.includes(k))}
+                slotOf={f.field === 'tr' ? undefined : (k) => valueSlot(f.field, k)}
                 noun={f.noun}
                 legendLabel={`${f.title} colours`}
-                // Traffic ranges are a scale; other values are ordered by total networks across IXs.
-                scaleNote={f.field === 'tr' ? undefined : 'Light to dark: most to fewest networks across the selected IXs.'}
                 unit={multi ? 'listing' : 'network'}
                 rows={ixs.map((ix, i) => ({
                   ixId: ix.id,

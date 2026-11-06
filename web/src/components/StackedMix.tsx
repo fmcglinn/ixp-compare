@@ -1,4 +1,3 @@
-import { rampStep } from '../lib/chartScale'
 import { countOf } from '../lib/format'
 import { ChartTip } from './ChartTip'
 import { IxSwatch } from './ixOrder'
@@ -19,13 +18,26 @@ export interface MixRow {
   segments: MixSegment[]
 }
 
-const fill = (step: number | null) => (step === null ? 'var(--mix-other)' : `var(--sq-${step})`)
-/** Shade for the i-th of n speeds. Up to 9 speeds use the ramp's own steps; past that, each
- *  speed gets its own blend between the lightest and darkest step, so no two share a shade. */
-const shade = (i: number, n: number) =>
-  n <= 9 ? fill(rampStep(i, n)) : `color-mix(in oklab, var(--sq-9) ${Math.round((i / (n - 1)) * 100)}%, var(--sq-1))`
-/** Label ink per step, set per theme in index.css so each label clears 4.5:1 on its fill. */
-const ink = (step: number | null) => (step === null ? 'var(--mix-other-ink)' : `var(--sq-ink-${step})`)
+/** Steps of the ordered scale in index.css: --oq-1 (low) .. --oq-9 (high). */
+const STEPS = 9
+const GREY = { fill: 'var(--mix-other)', ink: 'var(--mix-other-ink)' }
+
+interface Paint {
+  fill: string
+  ink: string
+}
+
+/** Colour for the i-th of n ordered keys. Up to 9 keys take spread-out steps of the scale; past
+ *  that, each key gets its own blend between its two nearest steps, so no two share a colour. */
+function orderedPaint(i: number, n: number): Paint {
+  const pos = n <= 1 ? (STEPS - 1) / 2 : (i * (STEPS - 1)) / (n - 1)
+  const near = Math.round(pos) + 1
+  const ink = `var(--oq-ink-${near})`
+  if (n <= STEPS || Number.isInteger(pos)) return { fill: `var(--oq-${near})`, ink }
+  const lo = Math.floor(pos)
+  const t = Math.round((pos - lo) * 100)
+  return { fill: `color-mix(in oklab, var(--oq-${lo + 2}) ${t}%, var(--oq-${lo + 1}))`, ink }
+}
 
 /** Non-empty segments in `keys` order, each with the % of the bar before it. */
 function orderedSegments(keys: string[], segments: MixSegment[]): { seg: MixSegment; start: number }[] {
@@ -37,9 +49,12 @@ function orderedSegments(keys: string[], segments: MixSegment[]): { seg: MixSegm
 }
 
 /**
- * One 100% bar per IX, split over an ordered scale (port speed, traffic range). `keys` is the
- * shared order, low to high, with any `neutralKeys` ("Other", "Not stated") last. Colour encodes
- * the key, light to dark, so the same key has the same shade on every IX; neutral keys are grey.
+ * One 100% bar per IX, split by value, the same colour for a value on every IX.
+ * - `slotOf` given: an unordered field. Each value has a fixed categorical hue (slot 1-8, the
+ *   palette also used for IXs, so the IX dots here turn grey); null = grey.
+ * - otherwise: an ordered scale (port speed, traffic), coloured low to high along a multi-hue
+ *   scale in `keys` order; `neutralKeys` ("Other", "Not stated") are grey.
+ * `keys` is the segment order, grey keys last.
  */
 export function StackedMix({
   keys,
@@ -49,7 +64,7 @@ export function StackedMix({
   noun,
   legendLabel,
   neutralKeys = ['other'],
-  scaleNote,
+  slotOf,
 }: {
   keys: string[]
   labels: Map<string, string>
@@ -60,32 +75,38 @@ export function StackedMix({
   noun: string
   legendLabel: string
   neutralKeys?: string[]
-  /** What light to dark means, when the keys are not a scale (shown only without a legend). */
-  scaleNote?: string
+  slotOf?: (key: string) => number | null
 }) {
-  const isNeutral = (k: string) => neutralKeys.includes(k)
-  const speedKeys = keys.filter((k) => !isNeutral(k))
-  const stepOf = (k: string) => (isNeutral(k) ? null : rampStep(speedKeys.indexOf(k), speedKeys.length))
-  const fillOf = (k: string) => (isNeutral(k) ? fill(null) : shade(speedKeys.indexOf(k), speedKeys.length))
+  const scaleKeys = slotOf ? [] : keys.filter((k) => !neutralKeys.includes(k))
+  const paint = (k: string): Paint => {
+    if (slotOf) {
+      const slot = slotOf(k)
+      return slot === null ? GREY : { fill: `var(--ix-${slot})`, ink: `var(--cat-ink-${slot})` }
+    }
+    const i = scaleKeys.indexOf(k)
+    return i === -1 ? GREY : orderedPaint(i, scaleKeys.length)
+  }
+  const isGrey = (k: string) => paint(k) === GREY
+  const legend = slotOf !== undefined || scaleKeys.length <= STEPS
+
   return (
     <div className="mix">
       <ul className="mix-rows">
         {rows.map((r) => (
           <li key={r.ixId} className="mix-row">
             <span className="mix-name" title={r.name}>
-              <IxSwatch ordinal={r.ordinal} /> {r.name}
+              <IxSwatch ordinal={r.ordinal} neutral /> {r.name}
             </span>
             <span className="mix-bar">
               {orderedSegments(keys, r.segments).map(({ seg, start }) => {
-                const step = stepOf(seg.key)
+                const { fill, ink } = paint(seg.key)
                 const figure = seg.figure ?? `${countOf(seg.count, unit)} (${seg.pct.toFixed(1)}%)`
-                const desc = `${r.name}, ${seg.label}: ${figure}`
                 return (
                   <span
                     key={seg.key}
                     className="mix-seg has-tip"
-                    style={{ flexGrow: seg.pct, background: fillOf(seg.key), color: ink(step) }}
-                    aria-label={desc}
+                    style={{ flexGrow: seg.pct, background: fill, color: ink }}
+                    aria-label={`${r.name}, ${seg.label}: ${figure}`}
                     role="img"
                   >
                     <span className="mix-seg-label">{seg.pct >= 8 ? `${Math.round(seg.pct)}%` : ''}</span>
@@ -94,6 +115,8 @@ export function StackedMix({
                       name={r.name}
                       what={seg.label}
                       figure={figure}
+                      neutral
+                      swatch={fill}
                       // Segments in the right half open their card leftwards so it stays on screen.
                       align={start + seg.pct / 2 > 50 ? 'end' : 'start'}
                     />
@@ -104,21 +127,21 @@ export function StackedMix({
           </li>
         ))}
       </ul>
-      {speedKeys.length <= 9 ? (
+      {legend ? (
         <ul className="mix-legend" aria-label={legendLabel}>
           {keys.map((k) => (
             <li key={k}>
-              <span className="mix-key" style={{ background: fillOf(k) }} />
+              <span className="mix-key" style={{ background: paint(k).fill }} />
               {labels.get(k) ?? k}
             </li>
           ))}
         </ul>
       ) : (
-        // Too many keys for shades to be told apart: the hover card and the list below name them.
+        // Too many steps to tell apart by colour alone: the hover card names each one.
         <p className="note">
-          {scaleNote ?? `Light to dark: ${labels.get(speedKeys[0])} to ${labels.get(speedKeys[speedKeys.length - 1])}.`} Hover a segment
-          for its {noun}.
-          {keys.some(isNeutral) && ` Grey: ${keys.filter(isNeutral).map((k) => labels.get(k) ?? k).join(', ')}.`}
+          Yellow to purple: {labels.get(scaleKeys[0])} to {labels.get(scaleKeys[scaleKeys.length - 1])}. Hover a
+          segment for its {noun}.
+          {keys.some(isGrey) && ` Grey: ${keys.filter(isGrey).map((k) => labels.get(k) ?? k).join(', ')}.`}
         </p>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NOT_STATED, type Composition } from './metrics'
-import { sharedKeyOrder, trafficLabel, TRAFFIC_ORDER } from './compositionOrder'
+import { sharedKeyOrder, stackOrder, trafficLabel, TRAFFIC_ORDER, valueSlot } from './compositionOrder'
 
 const comp = (pairs: [string, number][]): Composition => ({
   entries: pairs.map(([key, count]) => ({ key, count, pct: 0 })),
@@ -35,5 +35,22 @@ describe('trafficLabel', () => {
     expect(trafficLabel('weird')).toBe('weird')
     expect(trafficLabel(NOT_STATED)).toBe(NOT_STATED)
     expect(trafficLabel('1-5 Gbps')).toBe('1-5 Gbps')
+  })
+})
+
+describe('valueSlot / stackOrder', () => {
+  it('gives each known value a fixed slot, whatever else is selected', () => {
+    expect(valueSlot('p', 'Open')).toBe(1)
+    expect(valueSlot('p', 'No')).toBe(4)
+    expect(valueSlot('t', 'Cable/DSL/ISP')).toBe(1)
+    expect(valueSlot('t', 'Government')).toBeNull()
+    expect(valueSlot('s', 'Not Disclosed')).toBeNull()
+    expect(valueSlot('p', NOT_STATED)).toBeNull()
+    expect(valueSlot('p', 'Something new')).toBeNull()
+  })
+
+  it('stacks coloured values in slot order, then grey ones in the shared order', () => {
+    const shared = ['Selective', 'Something new', 'Open', NOT_STATED]
+    expect(stackOrder('p', shared)).toEqual(['Open', 'Selective', 'Something new', NOT_STATED])
   })
 })

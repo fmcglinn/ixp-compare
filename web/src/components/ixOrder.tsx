@@ -6,11 +6,12 @@ export function IxOrderProvider({ ids, children }: { ids: readonly number[]; chi
   return <IxOrderContext.Provider value={ids}>{children}</IxOrderContext.Provider>
 }
 
-/** Coloured dot plus the IX's number. The number keeps identity readable without colour. */
-export function IxSwatch({ ordinal }: { ordinal: number }) {
+/** Coloured dot plus the IX's number. The number keeps identity readable without colour.
+ *  `neutral` greys the dot, for charts where colour means something other than the IX. */
+export function IxSwatch({ ordinal, neutral = false }: { ordinal: number; neutral?: boolean }) {
   return (
     <span className="ix-swatch num" aria-hidden="true">
-      <span className="ix-dot" style={{ background: ixColor(ordinal) }} />
+      <span className="ix-dot" style={{ background: neutral ? 'var(--muted)' : ixColor(ordinal) }} />
       {ordinal}
     </span>
   )

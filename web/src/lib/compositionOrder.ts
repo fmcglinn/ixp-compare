@@ -43,3 +43,31 @@ export function sharedKeyOrder(comps: Composition[], field?: CompositionField): 
     })
     .map(([k]) => k)
 }
+
+/**
+ * Fixed colour slot (1-8) per value of the unordered fields, so a value has the same colour on
+ * every IX and for every selection. Slots go by how many networks state each value across all
+ * of PeeringDB (Nov 2026), because slot order is the order the palette is validated in when
+ * segments sit side by side. Rarer values, "Not Disclosed" and anything new get grey (null).
+ */
+const VALUE_SLOTS: Partial<Record<CompositionField, string[]>> = {
+  p: ['Open', 'Selective', 'Restrictive', 'No'],
+  t: [
+    'Cable/DSL/ISP', 'NSP', 'Content', 'Enterprise', 'Network Services', 'Educational/Research',
+    'Non-Profit', 'Route Server',
+  ],
+  s: ['Regional', 'Europe', 'Asia Pacific', 'Global', 'North America', 'South America', 'Africa', 'Australia'],
+}
+
+export function valueSlot(field: CompositionField, key: string): number | null {
+  const i = VALUE_SLOTS[field]?.indexOf(key) ?? -1
+  return i === -1 ? null : i + 1
+}
+
+/** Segment order for a stacked bar of an unordered field: coloured values in slot order, then the
+ *  grey ones in `shared` order (so "Not stated" stays last). */
+export function stackOrder(field: CompositionField, shared: string[]): string[] {
+  const slotted = shared.filter((k) => valueSlot(field, k) !== null)
+  slotted.sort((a, b) => (valueSlot(field, a) ?? 0) - (valueSlot(field, b) ?? 0))
+  return [...slotted, ...shared.filter((k) => valueSlot(field, k) === null)]
+}
