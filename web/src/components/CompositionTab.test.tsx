@@ -7,6 +7,7 @@ beforeEach(() => localStorage.clear())
 
 const stacked = () => fireEvent.click(screen.getByRole('button', { name: 'Stacked' }))
 const grouped = () => fireEvent.click(screen.getByRole('button', { name: 'Grouped' }))
+const showNotStated = () => fireEvent.click(screen.getByRole('button', { name: 'Show “Not stated”' }))
 
 // 200 ports: 198 at 1000, 1 at 1024 (0.5%), 1 at 2048 (0.5%).
 const ports = [
@@ -62,6 +63,7 @@ describe('CompositionTab grouped bars', () => {
     }
     render(<CompositionTab ixs={[a, b]} nets={nets} />)
     grouped()
+    showNotStated()
     expect(screen.getByLabelText('IX1, Open: 1 (50.0%)')).toBeInTheDocument()
     expect(screen.getByLabelText('IX2, Open: 3 (75.0%)')).toBeInTheDocument()
     // a value missing at one IX still gets a zero bar there, so rows line up
@@ -81,6 +83,7 @@ describe('CompositionTab traffic level', () => {
   test('ranges read with spaced units in the bars and the stacked bar', () => {
     render(<CompositionTab ixs={[ix]} nets={nets} />)
     grouped()
+    showNotStated()
     expect(screen.getByText('100 Mbps – 1 Gbps')).toBeInTheDocument()
     expect(screen.queryByText('100-1000Mbps')).toBeNull()
     stacked()
@@ -133,18 +136,24 @@ describe('CompositionTab hide Not stated', () => {
     4: net([1]),
   }
 
-  test('hides Not stated and takes each % over the networks that state the field', () => {
+  test('hidden by default: each % is over the networks that state the field', () => {
     render(<CompositionTab ixs={[ix]} nets={nets} />)
-    expect(screen.getByRole('img', { name: 'IX1, Open: 2 networks (50.0%)' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'IX1, Not stated: 1 network (25.0%)' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: /Hide “Not stated”/ }))
     expect(screen.getByRole('img', { name: 'IX1, Open: 2 networks (66.7%)' })).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /Not stated/ })).toBeNull()
-    expect(screen.getByText(/each % is of the networks that state that field/)).toBeInTheDocument()
-
+    expect(screen.getByText(/each % is of the networks that state it/)).toBeInTheDocument()
     grouped()
     expect(screen.getByLabelText('IX1, Open: 2 (66.7%)')).toBeInTheDocument()
     expect(screen.queryByLabelText(/^IX1, Not stated/)).toBeNull()
+  })
+
+  test('Show brings Not stated back on the full base, Hide removes it again', () => {
+    render(<CompositionTab ixs={[ix]} nets={nets} />)
+    showNotStated()
+    expect(screen.getByRole('img', { name: 'IX1, Open: 2 networks (50.0%)' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX1, Not stated: 1 network (25.0%)' })).toBeInTheDocument()
+    const hide = screen.getByRole('button', { name: 'Hide “Not stated”' })
+    expect(hide).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(hide)
+    expect(screen.queryByRole('img', { name: /Not stated/ })).toBeNull()
   })
 })

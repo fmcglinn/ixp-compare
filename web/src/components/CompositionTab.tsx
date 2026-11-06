@@ -107,7 +107,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
     setViewState(v)
     writeStored(VIEW_KEY, v)
   }
-  const [hideNotStated, setHideState] = useState(() => readStored(HIDE_KEY) === '1')
+  const [hideNotStated, setHideState] = useState(() => readStored(HIDE_KEY) !== '0')
   const setHide = (b: boolean) => {
     setHideState(b)
     writeStored(HIDE_KEY, b ? '1' : '0')
@@ -211,10 +211,6 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
   return (
     <section>
       <SectionHead title="Composition">
-        <label className="check small">
-          <input type="checkbox" checked={hideNotStated} onChange={(e) => setHide(e.target.checked)} /> Hide “Not
-          stated”
-        </label>
         <ViewToggle view={view} onChange={setView} />
         <CsvButton
           kind="composition"
@@ -224,8 +220,18 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         />
       </SectionHead>
       <p className="note">
-        Member networks (distinct ASNs), by what each network states about itself in PeeringDB. Empty
-        fields count as “Not stated”.
+        Member networks (distinct ASNs), by what each network states about itself in PeeringDB.
+        {hideNotStated
+          ? ' Networks that leave a field empty are left out, so each % is of the networks that state it.'
+          : ' Empty fields count as “Not stated”.'}{' '}
+        <button
+          type="button"
+          className="btn-link"
+          aria-expanded={!hideNotStated}
+          onClick={() => setHide(!hideNotStated)}
+        >
+          {hideNotStated ? 'Show “Not stated”' : 'Hide “Not stated”'}
+        </button>
       </p>
       <IxLegend
         items={ixs.map((ix, i) => ({
@@ -235,12 +241,6 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
           base: `${fmtInt(data[0]?.comps[i].base ?? 0)} networks · ${fmtInt(ix.members.length)} ports`,
         }))}
       />
-
-      {hideNotStated && (
-        <p className="note">
-          “Not stated” is hidden, so each % is of the networks that state that field.
-        </p>
-      )}
 
       {shown.map((f) => {
         const multi = f.comps[0]?.multiValued ?? false
