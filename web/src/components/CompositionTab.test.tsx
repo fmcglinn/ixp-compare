@@ -123,3 +123,28 @@ describe('CompositionTab chart style toggle', () => {
     expect(screen.getByRole('button', { name: 'Grouped' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
+
+describe('CompositionTab hide Not stated', () => {
+  const ix = makeIx(1, [port(1), port(2), port(3), port(4)])
+  const nets = {
+    1: net([1], { p: 'Open' }),
+    2: net([1], { p: 'Open' }),
+    3: net([1], { p: 'Selective' }),
+    4: net([1]),
+  }
+
+  test('hides Not stated and takes each % over the networks that state the field', () => {
+    render(<CompositionTab ixs={[ix]} nets={nets} />)
+    expect(screen.getByRole('img', { name: 'IX1, Open: 2 networks (50.0%)' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX1, Not stated: 1 network (25.0%)' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Hide “Not stated”/ }))
+    expect(screen.getByRole('img', { name: 'IX1, Open: 2 networks (66.7%)' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /Not stated/ })).toBeNull()
+    expect(screen.getByText(/each % is of the networks that state that field/)).toBeInTheDocument()
+
+    grouped()
+    expect(screen.getByLabelText('IX1, Open: 2 (66.7%)')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^IX1, Not stated/)).toBeNull()
+  })
+})

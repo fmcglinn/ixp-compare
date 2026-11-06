@@ -116,6 +116,19 @@ export function tally(keysPerNetwork: string[][], multiValued: boolean): Composi
   return { entries, base, multiValued }
 }
 
+/**
+ * The same split without "Not stated": each % is of the networks that state a value. Not stated
+ * only ever stands alone (a network with no value at all), so the base drops by exactly its count.
+ */
+export function statedOnly(c: Composition): Composition {
+  const notStated = c.entries.find((e) => e.key === NOT_STATED)?.count ?? 0
+  const base = c.base - notStated
+  const entries = c.entries
+    .filter((e) => e.key !== NOT_STATED)
+    .map((e) => ({ ...e, pct: base === 0 ? 0 : (e.count / base) * 100 }))
+  return { entries, base, multiValued: c.multiValued }
+}
+
 /** Split a set of ASNs by a NetInfo field. */
 export function compositionOf(
   asns: Iterable<number>,

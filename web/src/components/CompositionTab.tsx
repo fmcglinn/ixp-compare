@@ -7,6 +7,7 @@ import {
   NOT_STATED,
   speedDistribution,
   speedLabel,
+  statedOnly,
   splitSpeeds,
   type Composition,
   type CompositionField,
@@ -26,12 +27,21 @@ const FIELDS: { field: CompositionField; title: string; pdb: string; noun: strin
 
 export type ChartView = 'grouped' | 'stacked'
 const VIEW_KEY = 'ixp-compare:composition-view'
+const HIDE_KEY = 'ixp-compare:composition-hide-not-stated'
 
-function readView(): ChartView {
+function readStored(key: string): string | null {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'grouped' ? 'grouped' : 'stacked'
+    return localStorage.getItem(key)
   } catch {
-    return 'stacked'
+    return null
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Storage blocked: the choice just lasts for this page view.
   }
 }
 
@@ -92,15 +102,24 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
     [ixs, nets],
   )
   const [allSpeeds, setAllSpeeds] = useState(false)
-  const [view, setViewState] = useState<ChartView>(readView)
+  const [view, setViewState] = useState<ChartView>(() => (readStored(VIEW_KEY) === 'grouped' ? 'grouped' : 'stacked'))
   const setView = (v: ChartView) => {
     setViewState(v)
-    try {
-      localStorage.setItem(VIEW_KEY, v)
-    } catch {
-      // Storage blocked: the choice just lasts for this page view.
-    }
+    writeStored(VIEW_KEY, v)
   }
+  const [hideNotStated, setHideState] = useState(() => readStored(HIDE_KEY) === '1')
+  const setHide = (b: boolean) => {
+    setHideState(b)
+    writeStored(HIDE_KEY, b ? '1' : '0')
+  }
+  // What the charts draw. The CSV and the legend's network counts always keep Not stated.
+  const shown = useMemo(
+    () =>
+      hideNotStated
+        ? data.map((f) => ({ ...f, comps: f.comps.map(statedOnly), order: f.order.filter((k) => k !== NOT_STATED) }))
+        : data,
+    [data, hideNotStated],
+  )
   const speeds = useMemo(() => {
     const dists = ixs.map(speedDistribution)
     const split = splitSpeeds(dists, RARE_SPEED_PCT)
@@ -192,6 +211,10 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
   return (
     <section>
       <SectionHead title="Composition">
+        <label className="check small">
+          <input type="checkbox" checked={hideNotStated} onChange={(e) => setHide(e.target.checked)} /> Hide “Not
+          stated”
+        </label>
         <ViewToggle view={view} onChange={setView} />
         <CsvButton
           kind="composition"
@@ -213,7 +236,13 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         }))}
       />
 
-      {data.map((f) => {
+      {hideNotStated && (
+        <p className="note">
+          “Not stated” is hidden, so each % is of the networks that state that field.
+        </p>
+      )}
+
+      {shown.map((f) => {
         const multi = f.comps[0]?.multiValued ?? false
         const stacked = view === 'stacked'
         return (

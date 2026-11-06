@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import type { IxFacility, NetsFile } from '../data/types'
 import {
   NOT_STATED,
@@ -8,6 +8,8 @@ import {
   speedDistribution,
   speedLabel,
   splitSpeeds,
+  statedOnly,
+  tally,
 } from './metrics'
 import { makeIx, net, port } from './testFixtures'
 
@@ -215,5 +217,29 @@ describe('splitSpeeds', () => {
       { speedMbps: 9000, count: 1, pct: 0.2 },
     ]
     expect(splitSpeeds([a, b])).toEqual({ main: [1000, 1024], other: [9000] })
+  })
+})
+
+describe('statedOnly', () => {
+  it('drops Not stated and recomputes each % over the networks that state a value', () => {
+    const c = tally([['Open'], ['Open'], ['Selective'], [NOT_STATED]], false)
+    const s = statedOnly(c)
+    expect(s.base).toBe(3)
+    expect(s.entries.map((e) => [e.key, e.count, e.pct.toFixed(1)])).toEqual([
+      ['Open', 2, '66.7'],
+      ['Selective', 1, '33.3'],
+    ])
+  })
+
+  it('works for multi-valued fields, where Not stated means no value at all', () => {
+    const c = tally([['NSP', 'Content'], ['NSP'], [NOT_STATED]], true)
+    const s = statedOnly(c)
+    expect(s.base).toBe(2)
+    expect(s.entries.find((e) => e.key === 'NSP')?.pct).toBe(100)
+    expect(s.multiValued).toBe(true)
+  })
+
+  it('leaves a composition with nothing stated empty, not dividing by zero', () => {
+    expect(statedOnly(tally([[NOT_STATED]], false))).toEqual({ entries: [], base: 0, multiValued: false })
   })
 })
