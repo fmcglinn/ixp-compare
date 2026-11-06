@@ -7,7 +7,6 @@ import {
   ixMetrics,
   speedDistribution,
   speedLabel,
-  splitSpeeds,
   statedOnly,
   tally,
 } from './metrics'
@@ -203,20 +202,6 @@ describe('speedLabel', () => {
   test('distinct stated speeds never share a label', () => {
     const speeds = [1000, 1024, 2000, 2048, 10000, 10024, 10240]
     expect(new Set(speeds.map(speedLabel)).size).toBe(speeds.length)
-  })
-})
-
-describe('splitSpeeds', () => {
-  test('a speed is common if it reaches minPct at any IX', () => {
-    const a = [
-      { speedMbps: 1000, count: 50, pct: 50 },
-      { speedMbps: 1024, count: 1, pct: 0.5 },
-    ]
-    const b = [
-      { speedMbps: 1024, count: 5, pct: 5 },
-      { speedMbps: 9000, count: 1, pct: 0.2 },
-    ]
-    expect(splitSpeeds([a, b])).toEqual({ main: [1000, 1024], other: [9000] })
   })
 })
 

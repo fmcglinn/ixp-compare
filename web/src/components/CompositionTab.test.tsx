@@ -17,36 +17,24 @@ const ports = [
 ]
 
 describe('CompositionTab port speed', () => {
-  test('rare speeds are grouped as Other until expanded; exact speeds are never merged', () => {
+  test('every stated speed has its own bars, rare ones included; exact speeds are never merged', () => {
     render(<CompositionTab ixs={[makeIx(1, ports)]} nets={{}} />)
     grouped()
-    const list = () => within(screen.getByRole('list', { name: 'Member ports by speed, per IX' }))
-    expect(list().getByText('1 Gbps')).toBeInTheDocument()
-    expect(list().getByText('Other (2 speeds)')).toBeInTheDocument()
-    expect(list().queryByText('1,024 Mbps')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 3 speeds' }))
-    expect(list().getByText('1,024 Mbps')).toBeInTheDocument()
-    expect(list().getByText('2,048 Mbps')).toBeInTheDocument()
-    expect(list().getAllByText('1 Gbps')).toHaveLength(1)
-    expect(list().queryByText(/^Other/)).toBeNull()
+    const list = within(screen.getByRole('list', { name: 'Member ports by speed, per IX' }))
+    expect(list.getAllByText('1 Gbps')).toHaveLength(1)
+    expect(list.getByText('1,024 Mbps')).toBeInTheDocument()
+    expect(list.getByText('2,048 Mbps')).toBeInTheDocument()
+    expect(list.queryByText(/^Other/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Show all|Group rare/ })).toBeNull()
   })
 
-  test('Show all also expands the speed mix bar, so Other disappears there too', () => {
+  test('the stacked bar has a segment for every speed, with no Other', () => {
     render(<CompositionTab ixs={[makeIx(1, ports)]} nets={{}} />)
-    stacked()
     const seg = (name: string) => screen.queryByRole('img', { name })
     expect(seg('IX1, 1 Gbps: 198 ports (99.0%)')).toBeInTheDocument()
-    expect(seg('IX1, Other (2 speeds): 2 ports (1.0%)')).toBeInTheDocument()
-    expect(seg('IX1, 1,024 Mbps: 1 port (0.5%)')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 3 speeds' }))
-    expect(seg('IX1, Other (2 speeds): 2 ports (1.0%)')).toBeNull()
     expect(seg('IX1, 1,024 Mbps: 1 port (0.5%)')).toBeInTheDocument()
     expect(seg('IX1, 2,048 Mbps: 1 port (0.5%)')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Group rare speeds' }))
-    expect(seg('IX1, Other (2 speeds): 2 ports (1.0%)')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /Other/ })).toBeNull()
   })
 })
 

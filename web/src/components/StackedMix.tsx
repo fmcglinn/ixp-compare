@@ -63,7 +63,7 @@ export function StackedMix({
   unit,
   noun,
   legendLabel,
-  neutralKeys = ['other'],
+  neutralKeys = [],
   slotOf,
 }: {
   keys: string[]

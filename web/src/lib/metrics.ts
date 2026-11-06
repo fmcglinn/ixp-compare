@@ -180,17 +180,3 @@ export function speedLabel(mbps: number): string {
   if (Number.isInteger(Math.round(value * 1e6) / 1e5)) return `${Math.round(value * 10) / 10} ${UNITS[unit]}`
   return `${mbps.toLocaleString('en')} Mbps`
 }
-
-export interface SpeedSplit {
-  /** Speeds holding at least `minPct` of ports at one or more of the IXs, ascending. */
-  main: number[]
-  /** Every other stated speed, ascending. */
-  other: number[]
-}
-
-/** Split the union of stated speeds into common and rare ones, across several IXs' distributions. */
-export function splitSpeeds(dists: SpeedBucket[][], minPct = 1): SpeedSplit {
-  const all = [...new Set(dists.flatMap((d) => d.map((b) => b.speedMbps)))].sort((a, b) => a - b)
-  const common = new Set(dists.flatMap((d) => d.filter((b) => b.pct >= minPct).map((b) => b.speedMbps)))
-  return { main: all.filter((s) => common.has(s)), other: all.filter((s) => !common.has(s)) }
-}

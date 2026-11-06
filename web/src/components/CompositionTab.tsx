@@ -8,7 +8,6 @@ import {
   speedDistribution,
   speedLabel,
   statedOnly,
-  splitSpeeds,
   type Composition,
   type CompositionField,
 } from '../lib/metrics'
@@ -72,8 +71,6 @@ function ViewToggle({ view, onChange }: { view: ChartView; onChange: (v: ChartVi
   )
 }
 
-/** Speeds under this % of ports at every selected IX are grouped as "Other" until expanded. */
-const RARE_SPEED_PCT = 5
 
 /**
  * Segments for one IX's 100% bar. Single-valued fields split networks. Multi-valued ones (network
@@ -109,7 +106,6 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       }),
     [ixs, nets],
   )
-  const [allSpeeds, setAllSpeeds] = useState(false)
   const [view, setViewState] = useState<ChartView>(() => (readStored(VIEW_KEY) === 'grouped' ? 'grouped' : 'stacked'))
   const setView = (v: ChartView) => {
     setViewState(v)
@@ -130,8 +126,8 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
   )
   const speeds = useMemo(() => {
     const dists = ixs.map(speedDistribution)
-    const split = splitSpeeds(dists, RARE_SPEED_PCT)
-    return { dists, ...split, all: [...split.main, ...split.other].sort((a, b) => a - b) }
+    const all = [...new Set(dists.flatMap((d) => d.map((b) => b.speedMbps)))].sort((a, b) => a - b)
+    return { dists, all }
   }, [ixs])
 
   const csvRows = (): CsvCell[][] => [
@@ -155,66 +151,29 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
     ]),
   ]
 
-  const speedGroups: BarGroup[] = (() => {
-    const bar = (s: number) =>
-      ixs.map((ix, i) => {
-        const b = speeds.dists[i].find((x) => x.speedMbps === s)
-        return { ixId: ix.id, ordinal: ordOf(ix.id), name: ix.name, count: b?.count ?? 0, pct: b?.pct ?? 0 }
-      })
-    const groups: BarGroup[] = (allSpeeds ? speeds.all : speeds.main).map((s) => ({
-      key: String(s),
-      label: speedLabel(s),
-      text: speedLabel(s),
-      bars: bar(s),
-    }))
-    if (!allSpeeds && speeds.other.length > 0) {
-      const rest = speeds.other.map(bar)
-      const text = `Other (${fmtInt(speeds.other.length)} speeds)`
-      groups.push({
-        key: 'other',
-        label: <span className="muted">{text}</span>,
-        text,
-        bars: ixs.map((ix, i) => ({
-          ixId: ix.id,
-          ordinal: ordOf(ix.id),
-          name: ix.name,
-          count: rest.reduce((n, r) => n + r[i].count, 0),
-          pct: rest.reduce((n, r) => n + r[i].pct, 0),
-        })),
-      })
-    }
-    return groups
-  })()
-
-  // The mix bar and the list below follow the same grouping and the same "Show all" toggle.
-  const shownSpeeds = allSpeeds ? speeds.all : speeds.main
-  const grouped = !allSpeeds && speeds.other.length > 0
-  const otherLabel = `Other (${fmtInt(speeds.other.length)} speeds)`
-  const mixKeys = [...shownSpeeds.map(String), ...(grouped ? ['other'] : [])]
-  const mixLabels = new Map<string, string>([
-    ...shownSpeeds.map((s) => [String(s), speedLabel(s)] as [string, string]),
-    ['other', otherLabel],
-  ])
-  const mixRows: MixRow[] = ixs.map((ix, i) => {
-    const d = speeds.dists[i]
-    const rest = grouped ? d.filter((b) => speeds.other.includes(b.speedMbps)) : []
-    return {
-      ixId: ix.id,
-      ordinal: ordOf(ix.id),
-      name: ix.name,
-      segments: [
-        ...d
-          .filter((b) => shownSpeeds.includes(b.speedMbps))
-          .map((b) => ({ key: String(b.speedMbps), label: speedLabel(b.speedMbps), count: b.count, pct: b.pct })),
-        {
-          key: 'other',
-          label: otherLabel,
-          count: rest.reduce((n, b) => n + b.count, 0),
-          pct: rest.reduce((n, b) => n + b.pct, 0),
-        },
-      ],
-    }
-  })
+  // Every stated speed, never merged: the stacked bar's colour scale and hover card name each one.
+  const speedGroups: BarGroup[] = speeds.all.map((s) => ({
+    key: String(s),
+    label: speedLabel(s),
+    text: speedLabel(s),
+    bars: ixs.map((ix, i) => {
+      const b = speeds.dists[i].find((x) => x.speedMbps === s)
+      return { ixId: ix.id, ordinal: ordOf(ix.id), name: ix.name, count: b?.count ?? 0, pct: b?.pct ?? 0 }
+    }),
+  }))
+  const mixKeys = speeds.all.map(String)
+  const mixLabels = new Map(speeds.all.map((s) => [String(s), speedLabel(s)]))
+  const mixRows: MixRow[] = ixs.map((ix, i) => ({
+    ixId: ix.id,
+    ordinal: ordOf(ix.id),
+    name: ix.name,
+    segments: speeds.dists[i].map((b) => ({
+      key: String(b.speedMbps),
+      label: speedLabel(b.speedMbps),
+      count: b.count,
+      pct: b.pct,
+    })),
+  }))
 
   return (
     <section>
@@ -305,15 +264,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       <div className="comp-field">
         <h4>Member ports by speed</h4>
         <p className="note">
-          Each member port at the IX, by its speed as stated in PeeringDB.
-          {speeds.other.length > 0 &&
-            !allSpeeds &&
-            ` Speeds under ${RARE_SPEED_PCT}% of ports at every selected IX are grouped as “Other”.`}{' '}
-          {speeds.other.length > 0 && (
-            <button type="button" className="btn-link" aria-expanded={allSpeeds} onClick={() => setAllSpeeds(!allSpeeds)}>
-              {allSpeeds ? 'Group rare speeds' : `Show all ${fmtInt(speeds.all.length)} speeds`}
-            </button>
-          )}
+          Each member port at the IX, by its speed as stated in PeeringDB. Every stated speed is shown.
         </p>
         {view === 'stacked' ? (
           <StackedMix keys={mixKeys} labels={mixLabels} rows={mixRows} unit="port" noun="speed" legendLabel="Speed colours" />
