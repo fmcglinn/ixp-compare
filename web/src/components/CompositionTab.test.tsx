@@ -61,3 +61,20 @@ describe('CompositionTab grouped bars', () => {
     expect(screen.getByLabelText('IX2, Not stated: 1 (25.0%)')).toBeInTheDocument()
   })
 })
+
+describe('CompositionTab traffic level', () => {
+  const ix = makeIx(1, [port(1), port(2), port(3)])
+  const nets = {
+    1: net([1], { tr: '100-1000Mbps' }),
+    2: net([1], { tr: '100-1000Mbps' }),
+    3: net([1], { tr: null }),
+  }
+
+  test('ranges read with spaced units in the bars and the stacked bar', () => {
+    render(<CompositionTab ixs={[ix]} nets={nets} />)
+    expect(screen.getAllByText('100 Mbps – 1 Gbps').length).toBeGreaterThan(0)
+    expect(screen.queryByText('100-1000Mbps')).toBeNull()
+    expect(screen.getByRole('img', { name: 'IX1, 100 Mbps – 1 Gbps: 2 networks (66.7%)' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX1, Not stated: 1 network (33.3%)' })).toBeInTheDocument()
+  })
+})

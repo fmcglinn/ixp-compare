@@ -10,11 +10,11 @@ import {
   splitSpeeds,
   type CompositionField,
 } from '../lib/metrics'
-import { sharedKeyOrder } from '../lib/compositionOrder'
+import { sharedKeyOrder, TRAFFIC_ORDER, trafficLabel } from '../lib/compositionOrder'
 import { CsvButton, IxLink, NotStated, SectionHead } from './common'
 import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
 import { useIxOrdinal } from '../lib/ixOrderContext'
-import { SpeedMix, type MixRow } from './SpeedMix'
+import { StackedMix, type MixRow } from './StackedMix'
 
 const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
   { field: 't', title: 'Network type', pdb: 'info_types' },
@@ -26,7 +26,9 @@ const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
 /** Speeds under this % of ports at every selected IX are grouped as "Other" until expanded. */
 const RARE_SPEED_PCT = 5
 
-const keyLabel = (k: string) => (k === NOT_STATED ? <NotStated /> : k)
+/** Display text for a value: traffic ranges get spaced units; every other value is shown as stated. */
+const keyText = (field: CompositionField, k: string) => (field === 'tr' ? trafficLabel(k) : k)
+const keyLabel = (field: CompositionField, k: string) => (k === NOT_STATED ? <NotStated /> : keyText(field, k))
 
 export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile }) {
   const ids = ixs.map((ix) => ix.id)
@@ -154,6 +156,28 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       {data.map((f) => (
         <div key={f.field} className="comp-field">
           <h4 title={`PeeringDB field: ${f.pdb}`}>{f.title}</h4>
+          {f.field === 'tr' && (
+            <StackedMix
+              keys={f.order}
+              labels={new Map(f.order.map((k) => [k, keyText(f.field, k)]))}
+              // Not stated, and any value outside PeeringDB's ranges, has no place on the scale.
+              neutralKeys={f.order.filter((k) => !TRAFFIC_ORDER.includes(k))}
+              unit="network"
+              noun="range"
+              legendLabel="Traffic colours"
+              rows={ixs.map((ix, i) => ({
+                ixId: ix.id,
+                ordinal: ordOf(ix.id),
+                name: ix.name,
+                segments: f.comps[i].entries.map((e) => ({
+                  key: e.key,
+                  label: keyText(f.field, e.key),
+                  count: e.count,
+                  pct: e.pct,
+                })),
+              }))}
+            />
+          )}
           {f.comps[0]?.multiValued && (
             <p className="note">Networks can list several types, so totals can exceed 100%.</p>
           )}
@@ -162,8 +186,8 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             groups={f.order.map(
               (key): BarGroup => ({
                 key,
-                label: keyLabel(key),
-                text: key,
+                label: keyLabel(f.field, key),
+                text: keyText(f.field, key),
                 bars: ixs.map((ix, i) => {
                   const e = f.comps[i].entries.find((x) => x.key === key)
                   return { ixId: ix.id, ordinal: ordOf(ix.id), name: ix.name, count: e?.count ?? 0, pct: e?.pct ?? 0 }
@@ -187,7 +211,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             </button>
           )}
         </p>
-        <SpeedMix keys={mixKeys} labels={mixLabels} rows={mixRows} />
+        <StackedMix keys={mixKeys} labels={mixLabels} rows={mixRows} unit="port" noun="speed" legendLabel="Speed colours" />
         <GroupedBars groups={speedGroups} label="Port speed by IX" unit="port" />
       </div>
     </section>

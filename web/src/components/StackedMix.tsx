@@ -17,7 +17,6 @@ export interface MixRow {
   segments: MixSegment[]
 }
 
-const OTHER = 'other'
 const fill = (step: number | null) => (step === null ? 'var(--mix-other)' : `var(--sq-${step})`)
 /** Shade for the i-th of n speeds. Up to 9 speeds use the ramp's own steps; past that, each
  *  speed gets its own blend between the lightest and darkest step, so no two share a shade. */
@@ -36,13 +35,33 @@ function orderedSegments(keys: string[], segments: MixSegment[]): { seg: MixSegm
 }
 
 /**
- * One 100% bar per IX, split by port speed. `keys` is the shared speed order (ascending), with
- * "other" last; colour encodes the speed, so the same speed has the same shade on every IX.
+ * One 100% bar per IX, split over an ordered scale (port speed, traffic range). `keys` is the
+ * shared order, low to high, with any `neutralKeys` ("Other", "Not stated") last. Colour encodes
+ * the key, light to dark, so the same key has the same shade on every IX; neutral keys are grey.
  */
-export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<string, string>; rows: MixRow[] }) {
-  const speedKeys = keys.filter((k) => k !== OTHER)
-  const stepOf = (k: string) => (k === OTHER ? null : rampStep(speedKeys.indexOf(k), speedKeys.length))
-  const fillOf = (k: string) => (k === OTHER ? fill(null) : shade(speedKeys.indexOf(k), speedKeys.length))
+export function StackedMix({
+  keys,
+  labels,
+  rows,
+  unit,
+  noun,
+  legendLabel,
+  neutralKeys = ['other'],
+}: {
+  keys: string[]
+  labels: Map<string, string>
+  rows: MixRow[]
+  /** What is counted, singular: "port" or "network". */
+  unit: string
+  /** What a key is, for the hover hint: "speed" or "range". */
+  noun: string
+  legendLabel: string
+  neutralKeys?: string[]
+}) {
+  const isNeutral = (k: string) => neutralKeys.includes(k)
+  const speedKeys = keys.filter((k) => !isNeutral(k))
+  const stepOf = (k: string) => (isNeutral(k) ? null : rampStep(speedKeys.indexOf(k), speedKeys.length))
+  const fillOf = (k: string) => (isNeutral(k) ? fill(null) : shade(speedKeys.indexOf(k), speedKeys.length))
   return (
     <div className="mix">
       <ul className="mix-rows">
@@ -54,7 +73,7 @@ export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<s
             <span className="mix-bar">
               {orderedSegments(keys, r.segments).map(({ seg, start }) => {
                 const step = stepOf(seg.key)
-                const desc = `${r.name}, ${seg.label}: ${countOf(seg.count, 'port')} (${seg.pct.toFixed(1)}%)`
+                const desc = `${r.name}, ${seg.label}: ${countOf(seg.count, unit)} (${seg.pct.toFixed(1)}%)`
                 return (
                   <span
                     key={seg.key}
@@ -68,7 +87,7 @@ export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<s
                       ordinal={r.ordinal}
                       name={r.name}
                       what={seg.label}
-                      figure={`${countOf(seg.count, 'port')} (${seg.pct.toFixed(1)}%)`}
+                      figure={`${countOf(seg.count, unit)} (${seg.pct.toFixed(1)}%)`}
                       // Segments in the right half open their card leftwards so it stays on screen.
                       align={start + seg.pct / 2 > 50 ? 'end' : 'start'}
                     />
@@ -80,7 +99,7 @@ export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<s
         ))}
       </ul>
       {speedKeys.length <= 9 ? (
-        <ul className="mix-legend" aria-label="Speed colours">
+        <ul className="mix-legend" aria-label={legendLabel}>
           {keys.map((k) => (
             <li key={k}>
               <span className="mix-key" style={{ background: fillOf(k) }} />
@@ -89,10 +108,11 @@ export function SpeedMix({ keys, labels, rows }: { keys: string[]; labels: Map<s
           ))}
         </ul>
       ) : (
-        // Too many speeds for shades to be told apart: the hover card and the list below name them.
+        // Too many keys for shades to be told apart: the hover card and the list below name them.
         <p className="note">
           Light to dark: {labels.get(speedKeys[0])} to {labels.get(speedKeys[speedKeys.length - 1])}. Hover a segment
-          for its speed.
+          for its {noun}.
+          {keys.some(isNeutral) && ` Grey: ${keys.filter(isNeutral).map((k) => labels.get(k) ?? k).join(', ')}.`}
         </p>
       )}
     </div>

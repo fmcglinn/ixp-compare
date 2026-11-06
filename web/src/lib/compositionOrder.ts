@@ -1,4 +1,4 @@
-import { NOT_STATED, type Composition, type CompositionField } from './metrics'
+import { NOT_STATED, speedLabel, type Composition, type CompositionField } from './metrics'
 
 /** PeeringDB's own ordering of info_traffic choices (django_peeringdb/const.py TRAFFIC). */
 export const TRAFFIC_ORDER = [
@@ -6,6 +6,25 @@ export const TRAFFIC_ORDER = [
   '50-100Gbps', '100-200Gbps', '200-300Gbps', '300-500Gbps', '500-1000Gbps', '1-5Tbps',
   '5-10Tbps', '10-20Tbps', '20-50Tbps', '50-100Tbps', '100+Tbps',
 ]
+
+const SCALE: Record<string, number> = { Mbps: 1, Gbps: 1e3, Tbps: 1e6 }
+
+/**
+ * A PeeringDB traffic range with spaced units, e.g. "100-1000Mbps" -> "100 Mbps – 1 Gbps".
+ * Same range, same numbers: a bound changes unit only when it reaches 1000. Anything that is not
+ * exactly a PeeringDB range is returned as stated.
+ */
+export function trafficLabel(key: string): string {
+  const plus = /^(\d+)\+(Mbps|Gbps|Tbps)$/.exec(key)
+  if (plus) return `${plus[1]}+ ${plus[2]}`
+  const m = /^(\d+)-(\d+)(Mbps|Gbps|Tbps)$/.exec(key)
+  if (!m) return key
+  const lo = speedLabel(Number(m[1]) * SCALE[m[3]])
+  const hi = speedLabel(Number(m[2]) * SCALE[m[3]])
+  const [loN, loU] = lo.split(' ')
+  const [hiN, hiU] = hi.split(' ')
+  return loU === hiU ? `${loN}–${hiN} ${hiU}` : `${lo} – ${hi}`
+}
 
 /** One key order for all IXs, with "Not stated" last.
  *  For traffic, keys follow PeeringDB's enum order, and values outside the enum come after it.
