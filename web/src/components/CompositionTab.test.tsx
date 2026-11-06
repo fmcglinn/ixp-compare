@@ -20,7 +20,7 @@ describe('CompositionTab port speed', () => {
   test('rare speeds are grouped as Other until expanded; exact speeds are never merged', () => {
     render(<CompositionTab ixs={[makeIx(1, ports)]} nets={{}} />)
     grouped()
-    const list = () => within(screen.getByRole('list', { name: 'Port speed by IX' }))
+    const list = () => within(screen.getByRole('list', { name: 'Member ports by speed, per IX' }))
     expect(list().getByText('1 Gbps')).toBeInTheDocument()
     expect(list().getByText('Other (2 speeds)')).toBeInTheDocument()
     expect(list().queryByText('1,024 Mbps')).toBeNull()

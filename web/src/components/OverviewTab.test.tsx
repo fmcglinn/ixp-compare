@@ -20,7 +20,7 @@ describe('OverviewTab', () => {
       'IPv4 prefixes',
       'Route server ASN',
       'Website',
-      'Traffic stats',
+      'IX traffic stats',
       'Created',
       'Updated',
     ]) {
@@ -52,7 +52,7 @@ describe('OverviewTab', () => {
     const link = within(rowCells('Website')[0]).getByRole('link')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     expect(link).toHaveAttribute('target', '_blank')
-    expect(rowCells('Total capacity')[0]).toHaveTextContent('100 Gbps')
+    expect(rowCells('Total member port capacity')[0]).toHaveTextContent('100 Gbps')
     expect(rowCells('Created')[0]).toHaveTextContent(/^2010-07-29$/)
     for (const g of ['Identity', 'Size', 'Capacity', 'Peering', 'Addressing', 'Links', 'PeeringDB record'])
       expect(screen.getByRole('columnheader', { name: g })).toBeInTheDocument()

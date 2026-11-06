@@ -72,14 +72,14 @@ const ROWS: Row[] = [
     bar: { value: (m) => m.memberCount, scale: 'row' },
   },
   {
-    label: 'Ports',
+    label: 'Member ports',
     numeric: true,
     render: (_, m) => fmtInt(m.portCount),
     csv: (_, m) => m.portCount,
     bar: { value: (m) => m.portCount, scale: 'row' },
   },
   {
-    label: 'Non-operational ports',
+    label: 'Non-operational member ports',
     bar: { value: (m) => m.nonOperationalPorts, scale: 'row' },
     numeric: true,
     render: (_, m) => fmtInt(m.nonOperationalPorts),
@@ -94,14 +94,14 @@ const ROWS: Row[] = [
   },
   {
     group: 'Capacity',
-    label: 'Total capacity',
+    label: 'Total member port capacity',
     bar: { value: (m) => m.totalCapacityMbps, scale: 'row' },
     numeric: true,
     render: (_, m) => fmtSpeed(m.totalCapacityMbps),
     csv: (_, m) => m.totalCapacityMbps,
   },
   {
-    label: 'Median port',
+    label: 'Median member port speed',
     numeric: true,
     render: (_, m) => medianText(m),
     csv: (_, m) => m.medianPortMbps ?? 'n/a',
@@ -135,7 +135,7 @@ const ROWS: Row[] = [
     csv: (_, m) => (m.prefixesV6.length ? m.prefixesV6.join(' ') : NOT_STATED),
   },
   { group: 'Links', label: 'Website', render: (ix) => <UrlValue url={ix.website} />, csv: (ix) => stated(ix.website) },
-  { label: 'Traffic stats', render: (ix) => <UrlValue url={ix.url_stats} />, csv: (ix) => stated(ix.url_stats) },
+  { label: 'IX traffic stats', render: (ix) => <UrlValue url={ix.url_stats} />, csv: (ix) => stated(ix.url_stats) },
   {
     group: 'PeeringDB record',
     label: 'Created',

@@ -18,11 +18,19 @@ import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
 import { useIxOrdinal } from '../lib/ixOrderContext'
 import { StackedMix, type MixRow, type MixSegment } from './StackedMix'
 
-const FIELDS: { field: CompositionField; title: string; pdb: string; noun: string }[] = [
-  { field: 't', title: 'Network type', pdb: 'info_types', noun: 'type' },
-  { field: 'p', title: 'Peering policy', pdb: 'policy_general', noun: 'policy' },
-  { field: 's', title: 'Geographic scope', pdb: 'info_scope', noun: 'scope' },
-  { field: 'tr', title: 'Traffic level', pdb: 'info_traffic', noun: 'range' },
+// Titles say "Members by …": every figure here is what member networks state about themselves,
+// not a property of the IX.
+const FIELDS: { field: CompositionField; title: string; pdb: string; noun: string; note?: string }[] = [
+  { field: 't', title: 'Members by network type', pdb: 'info_types', noun: 'type' },
+  { field: 'p', title: 'Members by peering policy', pdb: 'policy_general', noun: 'policy' },
+  { field: 's', title: 'Members by geographic scope', pdb: 'info_scope', noun: 'scope' },
+  {
+    field: 'tr',
+    title: 'Members by their own traffic level',
+    pdb: 'info_traffic',
+    noun: 'range',
+    note: 'The traffic level each member states for its whole network in PeeringDB. It is not traffic at this IX: PeeringDB records it per network, not per IX.',
+  },
 ]
 
 export type ChartView = 'grouped' | 'stacked'
@@ -248,6 +256,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         return (
           <div key={f.field} className="comp-field">
             <h4 title={`PeeringDB field: ${f.pdb}`}>{f.title}</h4>
+            {f.note && <p className="note">{f.note}</p>}
             {multi && (
               <p className="note">
                 {stacked
@@ -294,9 +303,9 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       })}
 
       <div className="comp-field">
-        <h4>Port speed</h4>
+        <h4>Member ports by speed</h4>
         <p className="note">
-          Per port, as stated in PeeringDB.
+          Each member port at the IX, by its speed as stated in PeeringDB.
           {speeds.other.length > 0 &&
             !allSpeeds &&
             ` Speeds under ${RARE_SPEED_PCT}% of ports at every selected IX are grouped as “Other”.`}{' '}
@@ -309,7 +318,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         {view === 'stacked' ? (
           <StackedMix keys={mixKeys} labels={mixLabels} rows={mixRows} unit="port" noun="speed" legendLabel="Speed colours" />
         ) : (
-          <GroupedBars groups={speedGroups} label="Port speed by IX" unit="port" />
+          <GroupedBars groups={speedGroups} label="Member ports by speed, per IX" unit="port" />
         )}
       </div>
     </section>
