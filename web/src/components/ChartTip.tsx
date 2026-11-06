@@ -11,7 +11,6 @@ export function ChartTip({
   what,
   figure,
   align = 'start',
-  neutral = false,
   swatch,
 }: {
   ordinal: number
@@ -19,15 +18,13 @@ export function ChartTip({
   what: string
   figure: string
   align?: 'start' | 'end'
-  /** Grey the IX dot when colour encodes the value, not the IX. */
-  neutral?: boolean
   /** The mark's own colour, shown beside `what` when colour encodes the value. */
   swatch?: string
 }) {
   return (
     <span className={align === 'end' ? 'chart-tip end' : 'chart-tip'} aria-hidden="true">
       <span className="chart-tip-ix">
-        <IxSwatch ordinal={ordinal} neutral={neutral} /> {name}
+        <IxSwatch ordinal={ordinal} /> {name}
       </span>
       <span>
         {swatch && <span className="mix-key" style={{ background: swatch }} />}

@@ -51,7 +51,7 @@ function orderedSegments(keys: string[], segments: MixSegment[]): { seg: MixSegm
 /**
  * One 100% bar per IX, split by value, the same colour for a value on every IX.
  * - `slotOf` given: an unordered field. Each value has a fixed categorical hue (slot 1-8, the
- *   palette also used for IXs, so the IX dots here turn grey); null = grey.
+ *   palette also used for IXs; the IX number beside each dot tells the IXs apart); null = grey.
  * - otherwise: an ordered scale (port speed, traffic), coloured low to high along a multi-hue
  *   scale in `keys` order; `neutralKeys` ("Other", "Not stated") are grey.
  * `keys` is the segment order, grey keys last.
@@ -95,7 +95,7 @@ export function StackedMix({
         {rows.map((r) => (
           <li key={r.ixId} className="mix-row">
             <span className="mix-name" title={r.name}>
-              <IxSwatch ordinal={r.ordinal} neutral /> {r.name}
+              <IxSwatch ordinal={r.ordinal} /> {r.name}
             </span>
             <span className="mix-bar">
               {orderedSegments(keys, r.segments).map(({ seg, start }) => {
@@ -115,7 +115,6 @@ export function StackedMix({
                       name={r.name}
                       what={seg.label}
                       figure={figure}
-                      neutral
                       swatch={fill}
                       // Segments in the right half open their card leftwards so it stays on screen.
                       align={start + seg.pct / 2 > 50 ? 'end' : 'start'}
