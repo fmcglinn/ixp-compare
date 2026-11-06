@@ -15,6 +15,7 @@ import { sharedKeyOrder, stackOrder, TRAFFIC_ORDER, trafficLabel, valueSlot } fr
 import { CsvButton, IxLink, NotStated, SectionHead } from './common'
 import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
 import { useIxOrdinal } from '../lib/ixOrderContext'
+import { LineChart } from './LineChart'
 import { StackedMix, type MixRow, type MixSegment } from './StackedMix'
 
 // Titles say "Members by …": every figure here is what member networks state about themselves,
@@ -32,7 +33,7 @@ const FIELDS: { field: CompositionField; title: string; pdb: string; noun: strin
   },
 ]
 
-export type ChartView = 'grouped' | 'stacked'
+export type ChartView = 'grouped' | 'stacked' | 'lines'
 const VIEW_KEY = 'ixp-compare:composition-view'
 const HIDE_KEY = 'ixp-compare:composition-hide-not-stated'
 
@@ -67,6 +68,7 @@ function ViewToggle({ view, onChange }: { view: ChartView; onChange: (v: ChartVi
     <div className="view-toggle" role="group" aria-label="Chart style">
       {opt('grouped', 'Grouped')}
       {opt('stacked', 'Stacked')}
+      {opt('lines', 'Lines')}
     </div>
   )
 }
@@ -106,7 +108,10 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       }),
     [ixs, nets],
   )
-  const [view, setViewState] = useState<ChartView>(() => (readStored(VIEW_KEY) === 'grouped' ? 'grouped' : 'stacked'))
+  const [view, setViewState] = useState<ChartView>(() => {
+    const v = readStored(VIEW_KEY)
+    return v === 'grouped' || v === 'lines' ? v : 'stacked'
+  })
   const setView = (v: ChartView) => {
     setViewState(v)
     writeStored(VIEW_KEY, v)
@@ -212,6 +217,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       {shown.map((f) => {
         const multi = f.comps[0]?.multiValued ?? false
         const stacked = view === 'stacked'
+        const lineKeys = f.order
         return (
           <div key={f.field} className="comp-field">
             <h4 title={`PeeringDB field: ${f.pdb}`}>{f.title}</h4>
@@ -223,7 +229,25 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
                   : 'Networks can list several types, so totals can exceed 100%.'}
               </p>
             )}
-            {stacked ? (
+            {view === 'lines' ? (
+              <LineChart
+                keys={lineKeys}
+                labels={new Map(lineKeys.map((k) => [k, keyText(f.field, k)]))}
+                // Only traffic ranges are a scale; other values are unordered, so they stay dots.
+                connect={(k) => f.field === 'tr' && TRAFFIC_ORDER.includes(k)}
+                unit="network"
+                label={`${f.title}, % of members per IX`}
+                series={ixs.map((ix, i) => ({
+                  ixId: ix.id,
+                  ordinal: ordOf(ix.id),
+                  name: ix.name,
+                  points: lineKeys.map((k) => {
+                    const e = f.comps[i].entries.find((x) => x.key === k)
+                    return { count: e?.count ?? 0, pct: e?.pct ?? 0 }
+                  }),
+                }))}
+              />
+            ) : stacked ? (
               <StackedMix
                 // Traffic is a scale, low to high; the other fields get a fixed colour per value.
                 keys={f.field === 'tr' ? f.order : stackOrder(f.field, f.order)}
@@ -266,7 +290,24 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         <p className="note">
           Each member port at the IX, by its speed as stated in PeeringDB. Every stated speed is shown.
         </p>
-        {view === 'stacked' ? (
+        {view === 'lines' ? (
+          <LineChart
+            keys={mixKeys}
+            labels={mixLabels}
+            connect={() => true}
+            unit="port"
+            label="Member ports by speed, % of ports per IX"
+            series={ixs.map((ix, i) => ({
+              ixId: ix.id,
+              ordinal: ordOf(ix.id),
+              name: ix.name,
+              points: speeds.all.map((sp) => {
+                const b = speeds.dists[i].find((x) => x.speedMbps === sp)
+                return { count: b?.count ?? 0, pct: b?.pct ?? 0 }
+              }),
+            }))}
+          />
+        ) : view === 'stacked' ? (
           <StackedMix keys={mixKeys} labels={mixLabels} rows={mixRows} unit="port" noun="speed" legendLabel="Speed colours" />
         ) : (
           <GroupedBars groups={speedGroups} label="Member ports by speed, per IX" unit="port" />

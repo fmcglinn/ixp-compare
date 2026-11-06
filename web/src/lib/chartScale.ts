@@ -13,3 +13,13 @@ export function barWidths(values: (number | null)[], scale: 'row' | 'pct'): (num
   const max = scale === 'pct' ? 100 : Math.max(0, ...values.filter((v): v is number => v !== null))
   return values.map((v) => (v === null ? null : max === 0 ? 0 : Math.min(100, (v / max) * 100)))
 }
+
+const STEPS = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25]
+
+/** Y axis for a % chart: the smallest tidy step that fits `maxPct` in four gridlines, capped at 100. */
+export function pctAxis(maxPct: number): { max: number; ticks: number[] } {
+  const step = STEPS.find((s) => s * 4 >= Math.min(maxPct, 100)) ?? 25
+  const n = Math.max(1, Math.ceil(Math.min(maxPct, 100) / step))
+  const top = maxPct <= 0 ? 4 : n
+  return { max: step * top, ticks: Array.from({ length: top + 1 }, (_, i) => i * step) }
+}

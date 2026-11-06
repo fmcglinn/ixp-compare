@@ -145,3 +145,35 @@ describe('CompositionTab hide Not stated', () => {
     expect(screen.queryByRole('img', { name: /Not stated/ })).toBeNull()
   })
 })
+
+describe('CompositionTab line mode', () => {
+  const lines = () => fireEvent.click(screen.getByRole('button', { name: 'Lines' }))
+
+  test('one point per IX per value; traffic is joined by lines, unordered fields are dots only', () => {
+    const a = makeIx(1, [port(1), port(2)])
+    const b = makeIx(2, [port(1), port(3)])
+    const nets = {
+      1: net([1, 2], { p: 'Open', tr: '1-5Gbps' }),
+      2: net([1], { p: 'Selective', tr: '5-10Gbps' }),
+      3: net([2], { p: 'Open', tr: '1-5Gbps' }),
+    }
+    const { container } = render(<CompositionTab ixs={[a, b]} nets={nets} />)
+    lines()
+    expect(screen.getByRole('button', { name: 'Lines' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('img', { name: 'IX1, Open: 1 network (50.0%)' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX2, Open: 2 networks (100.0%)' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'IX2, 5–10 Gbps: 0 networks (0.0%)' })).toBeInTheDocument()
+    const groups = (name: string) => screen.getByRole('group', { name })
+    expect(groups('Members by peering policy, % of members per IX').querySelectorAll('path')).toHaveLength(0)
+    expect(groups('Members by their own traffic level, % of members per IX').querySelectorAll('path')).toHaveLength(2)
+    expect(container.querySelector('.line-tip')).toBeNull()
+  })
+
+  test('hovering a column lists every IX there', () => {
+    render(<CompositionTab ixs={[makeIx(1, ports)]} nets={{}} />)
+    lines()
+    const chart = screen.getByRole('group', { name: 'Member ports by speed, % of ports per IX' })
+    fireEvent.mouseEnter(chart.querySelectorAll('rect.line-hit')[0])
+    expect(screen.getByText('198 ports (99.0%)')).toBeInTheDocument()
+  })
+})
