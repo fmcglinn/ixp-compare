@@ -137,12 +137,28 @@ export function StackedMix({
           ))}
         </ul>
       ) : (
-        // Too many steps to tell apart by colour alone: the hover card names each one.
-        <p className="note">
-          Yellow to purple: {labels.get(scaleKeys[0])} to {labels.get(scaleKeys[scaleKeys.length - 1])}. Hover a
-          segment for its {noun}.
-          {keys.some(isGrey) && ` Grey: ${keys.filter(isGrey).map((k) => labels.get(k) ?? k).join(', ')}.`}
-        </p>
+        // Too many steps to name each one: a strip with one cell per step, low to high, labelled at
+        // both ends. The hover card on each segment names it.
+        <div className="mix-legend">
+          <span className="mix-scale" role="img" aria-label={`${legendLabel}: ${labels.get(scaleKeys[0])} (yellow) to ${labels.get(scaleKeys[scaleKeys.length - 1])} (purple)`}>
+            <span className="mix-scale-bar" aria-hidden="true">
+              {scaleKeys.map((k) => (
+                <span key={k} style={{ background: paint(k).fill }} title={labels.get(k) ?? k} />
+              ))}
+            </span>
+            <span className="mix-scale-ends" aria-hidden="true">
+              <span>{labels.get(scaleKeys[0])}</span>
+              <span>{labels.get(scaleKeys[scaleKeys.length - 1])}</span>
+            </span>
+          </span>
+          {keys.filter(isGrey).map((k) => (
+            <span key={k} className="mix-legend-item">
+              <span className="mix-key" style={{ background: GREY.fill }} />
+              {labels.get(k) ?? k}
+            </span>
+          ))}
+          <span className="muted small">Hover a segment for its {noun}.</span>
+        </div>
       )}
     </div>
   )

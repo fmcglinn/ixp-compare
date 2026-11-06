@@ -929,7 +929,8 @@ ul.plain.inline {
   padding: 0;
   font-size: 0.85em;
 }
-.mix-legend li {
+.mix-legend li,
+.mix-legend-item {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1250,4 +1251,30 @@ table.fac.fac-shared th:nth-child(4) { width: 20%; }
 .chart-tip .mix-key {
   margin-right: 5px;
   vertical-align: -1px;
+}
+
+/* Colour scale legend for ordered keys too many to name one by one. */
+.mix-legend:has(.mix-scale) {
+  align-items: flex-start;
+}
+.mix-scale {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(240px, 100%);
+}
+.mix-scale-bar {
+  display: flex;
+  gap: 1px;
+  height: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.mix-scale-bar > span {
+  flex: 1;
+}
+.mix-scale-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
 }
