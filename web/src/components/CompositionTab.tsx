@@ -16,12 +16,42 @@ import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
 import { useIxOrdinal } from '../lib/ixOrderContext'
 import { StackedMix, type MixRow } from './StackedMix'
 
-const FIELDS: { field: CompositionField; title: string; pdb: string }[] = [
-  { field: 't', title: 'Network type', pdb: 'info_types' },
-  { field: 'p', title: 'Peering policy', pdb: 'policy_general' },
-  { field: 's', title: 'Geographic scope', pdb: 'info_scope' },
-  { field: 'tr', title: 'Traffic level', pdb: 'info_traffic' },
+const FIELDS: { field: CompositionField; title: string; pdb: string; noun: string }[] = [
+  { field: 't', title: 'Network type', pdb: 'info_types', noun: 'type' },
+  { field: 'p', title: 'Peering policy', pdb: 'policy_general', noun: 'policy' },
+  { field: 's', title: 'Geographic scope', pdb: 'info_scope', noun: 'scope' },
+  { field: 'tr', title: 'Traffic level', pdb: 'info_traffic', noun: 'range' },
 ]
+
+export type ChartView = 'grouped' | 'stacked'
+const VIEW_KEY = 'ixp-compare:composition-view'
+
+function readView(): ChartView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'stacked' ? 'stacked' : 'grouped'
+  } catch {
+    return 'grouped'
+  }
+}
+
+function ViewToggle({ view, onChange }: { view: ChartView; onChange: (v: ChartView) => void }) {
+  const opt = (v: ChartView, text: string) => (
+    <button
+      type="button"
+      className={view === v ? 'btn btn-small btn-active' : 'btn btn-small'}
+      aria-pressed={view === v}
+      onClick={() => onChange(v)}
+    >
+      {text}
+    </button>
+  )
+  return (
+    <div className="view-toggle" role="group" aria-label="Chart style">
+      {opt('grouped', 'Grouped')}
+      {opt('stacked', 'Stacked')}
+    </div>
+  )
+}
 
 /** Speeds under this % of ports at every selected IX are grouped as "Other" until expanded. */
 const RARE_SPEED_PCT = 5
@@ -42,6 +72,15 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
     [ixs, nets],
   )
   const [allSpeeds, setAllSpeeds] = useState(false)
+  const [view, setViewState] = useState<ChartView>(readView)
+  const setView = (v: ChartView) => {
+    setViewState(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      // Storage blocked: the choice just lasts for this page view.
+    }
+  }
   const speeds = useMemo(() => {
     const dists = ixs.map(speedDistribution)
     const split = splitSpeeds(dists, RARE_SPEED_PCT)
@@ -133,6 +172,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
   return (
     <section>
       <SectionHead title="Composition">
+        <ViewToggle view={view} onChange={setView} />
         <CsvButton
           kind="composition"
           ixIds={ids}
@@ -153,50 +193,62 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         }))}
       />
 
-      {data.map((f) => (
-        <div key={f.field} className="comp-field">
-          <h4 title={`PeeringDB field: ${f.pdb}`}>{f.title}</h4>
-          {f.field === 'tr' && (
-            <StackedMix
-              keys={f.order}
-              labels={new Map(f.order.map((k) => [k, keyText(f.field, k)]))}
-              // Not stated, and any value outside PeeringDB's ranges, has no place on the scale.
-              neutralKeys={f.order.filter((k) => !TRAFFIC_ORDER.includes(k))}
-              unit="network"
-              noun="range"
-              legendLabel="Traffic colours"
-              rows={ixs.map((ix, i) => ({
-                ixId: ix.id,
-                ordinal: ordOf(ix.id),
-                name: ix.name,
-                segments: f.comps[i].entries.map((e) => ({
-                  key: e.key,
-                  label: keyText(f.field, e.key),
-                  count: e.count,
-                  pct: e.pct,
-                })),
-              }))}
-            />
-          )}
-          {f.comps[0]?.multiValued && (
-            <p className="note">Networks can list several types, so totals can exceed 100%.</p>
-          )}
-          <GroupedBars
-            unit="network"
-            groups={f.order.map(
-              (key): BarGroup => ({
-                key,
-                label: keyLabel(f.field, key),
-                text: keyText(f.field, key),
-                bars: ixs.map((ix, i) => {
-                  const e = f.comps[i].entries.find((x) => x.key === key)
-                  return { ixId: ix.id, ordinal: ordOf(ix.id), name: ix.name, count: e?.count ?? 0, pct: e?.pct ?? 0 }
-                }),
-              }),
+      {data.map((f) => {
+        // A network can list several types, so shares add up past 100%: no 100% bar for that field.
+        const stacked = view === 'stacked' && !f.comps[0]?.multiValued
+        return (
+          <div key={f.field} className="comp-field">
+            <h4 title={`PeeringDB field: ${f.pdb}`}>{f.title}</h4>
+            {f.comps[0]?.multiValued && (
+              <p className="note">
+                Networks can list several types, so totals can exceed 100%
+                {view === 'stacked' && ' and this field stays as grouped bars'}.
+              </p>
             )}
-          />
-        </div>
-      ))}
+            {stacked ? (
+              <StackedMix
+                keys={f.order}
+                labels={new Map(f.order.map((k) => [k, keyText(f.field, k)]))}
+                // Not stated, and for traffic any value outside PeeringDB's ranges, sits off the scale.
+                neutralKeys={f.order.filter((k) =>
+                  f.field === 'tr' ? !TRAFFIC_ORDER.includes(k) : k === NOT_STATED,
+                )}
+                unit="network"
+                noun={f.noun}
+                legendLabel={`${f.title} colours`}
+                // Traffic ranges are a scale; other values are ordered by total networks across IXs.
+                scaleNote={f.field === 'tr' ? undefined : 'Light to dark: most to fewest networks across the selected IXs.'}
+                rows={ixs.map((ix, i) => ({
+                  ixId: ix.id,
+                  ordinal: ordOf(ix.id),
+                  name: ix.name,
+                  segments: f.comps[i].entries.map((e) => ({
+                    key: e.key,
+                    label: keyText(f.field, e.key),
+                    count: e.count,
+                    pct: e.pct,
+                  })),
+                }))}
+              />
+            ) : (
+              <GroupedBars
+                unit="network"
+                groups={f.order.map(
+                  (key): BarGroup => ({
+                    key,
+                    label: keyLabel(f.field, key),
+                    text: keyText(f.field, key),
+                    bars: ixs.map((ix, i) => {
+                      const e = f.comps[i].entries.find((x) => x.key === key)
+                      return { ixId: ix.id, ordinal: ordOf(ix.id), name: ix.name, count: e?.count ?? 0, pct: e?.pct ?? 0 }
+                    }),
+                  }),
+                )}
+              />
+            )}
+          </div>
+        )
+      })}
 
       <div className="comp-field">
         <h4>Port speed</h4>
@@ -211,8 +263,11 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             </button>
           )}
         </p>
-        <StackedMix keys={mixKeys} labels={mixLabels} rows={mixRows} unit="port" noun="speed" legendLabel="Speed colours" />
-        <GroupedBars groups={speedGroups} label="Port speed by IX" unit="port" />
+        {view === 'stacked' ? (
+          <StackedMix keys={mixKeys} labels={mixLabels} rows={mixRows} unit="port" noun="speed" legendLabel="Speed colours" />
+        ) : (
+          <GroupedBars groups={speedGroups} label="Port speed by IX" unit="port" />
+        )}
       </div>
     </section>
   )

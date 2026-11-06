@@ -1211,3 +1211,9 @@ table.fac.fac-shared th:nth-child(4) { width: 20%; }
     grid-column: 1 / -1;
   }
 }
+
+/* Grouped / Stacked switch for the Composition charts. */
+.view-toggle {
+  display: inline-flex;
+  gap: 4px;
+}

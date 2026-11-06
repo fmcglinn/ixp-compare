@@ -47,6 +47,7 @@ export function StackedMix({
   noun,
   legendLabel,
   neutralKeys = ['other'],
+  scaleNote,
 }: {
   keys: string[]
   labels: Map<string, string>
@@ -57,6 +58,8 @@ export function StackedMix({
   noun: string
   legendLabel: string
   neutralKeys?: string[]
+  /** What light to dark means, when the keys are not a scale (shown only without a legend). */
+  scaleNote?: string
 }) {
   const isNeutral = (k: string) => neutralKeys.includes(k)
   const speedKeys = keys.filter((k) => !isNeutral(k))
@@ -110,7 +113,7 @@ export function StackedMix({
       ) : (
         // Too many keys for shades to be told apart: the hover card and the list below name them.
         <p className="note">
-          Light to dark: {labels.get(speedKeys[0])} to {labels.get(speedKeys[speedKeys.length - 1])}. Hover a segment
+          {scaleNote ?? `Light to dark: ${labels.get(speedKeys[0])} to ${labels.get(speedKeys[speedKeys.length - 1])}.`} Hover a segment
           for its {noun}.
           {keys.some(isNeutral) && ` Grey: ${keys.filter(isNeutral).map((k) => labels.get(k) ?? k).join(', ')}.`}
         </p>
