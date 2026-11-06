@@ -8,6 +8,8 @@ export interface MixSegment {
   label: string
   count: number
   pct: number
+  /** Hover and screen-reader figure, when "count unit (pct%)" is not the whole story. */
+  figure?: string
 }
 
 export interface MixRow {
@@ -76,7 +78,8 @@ export function StackedMix({
             <span className="mix-bar">
               {orderedSegments(keys, r.segments).map(({ seg, start }) => {
                 const step = stepOf(seg.key)
-                const desc = `${r.name}, ${seg.label}: ${countOf(seg.count, unit)} (${seg.pct.toFixed(1)}%)`
+                const figure = seg.figure ?? `${countOf(seg.count, unit)} (${seg.pct.toFixed(1)}%)`
+                const desc = `${r.name}, ${seg.label}: ${figure}`
                 return (
                   <span
                     key={seg.key}
@@ -90,7 +93,7 @@ export function StackedMix({
                       ordinal={r.ordinal}
                       name={r.name}
                       what={seg.label}
-                      figure={`${countOf(seg.count, unit)} (${seg.pct.toFixed(1)}%)`}
+                      figure={figure}
                       // Segments in the right half open their card leftwards so it stays on screen.
                       align={start + seg.pct / 2 > 50 ? 'end' : 'start'}
                     />

@@ -1,20 +1,21 @@
 import { useMemo, useState } from 'react'
 import type { IxDetail, NetsFile } from '../data/types'
 import type { CsvCell } from '../lib/csv'
-import { fmtInt } from '../lib/format'
+import { countOf, fmtInt } from '../lib/format'
 import {
   compositionBy,
   NOT_STATED,
   speedDistribution,
   speedLabel,
   splitSpeeds,
+  type Composition,
   type CompositionField,
 } from '../lib/metrics'
 import { sharedKeyOrder, TRAFFIC_ORDER, trafficLabel } from '../lib/compositionOrder'
 import { CsvButton, IxLink, NotStated, SectionHead } from './common'
 import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
 import { useIxOrdinal } from '../lib/ixOrderContext'
-import { StackedMix, type MixRow } from './StackedMix'
+import { StackedMix, type MixRow, type MixSegment } from './StackedMix'
 
 const FIELDS: { field: CompositionField; title: string; pdb: string; noun: string }[] = [
   { field: 't', title: 'Network type', pdb: 'info_types', noun: 'type' },
@@ -28,9 +29,9 @@ const VIEW_KEY = 'ixp-compare:composition-view'
 
 function readView(): ChartView {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'stacked' ? 'stacked' : 'grouped'
+    return localStorage.getItem(VIEW_KEY) === 'grouped' ? 'grouped' : 'stacked'
   } catch {
-    return 'grouped'
+    return 'stacked'
   }
 }
 
@@ -55,6 +56,25 @@ function ViewToggle({ view, onChange }: { view: ChartView; onChange: (v: ChartVi
 
 /** Speeds under this % of ports at every selected IX are grouped as "Other" until expanded. */
 const RARE_SPEED_PCT = 5
+
+/**
+ * Segments for one IX's 100% bar. Single-valued fields split networks. Multi-valued ones (network
+ * type) split listings, since one network can list several types; the hover card then gives both
+ * the networks that list the value and its share of all listings at that IX.
+ */
+function stackSegments(field: CompositionField, c: Composition): MixSegment[] {
+  const listings = c.entries.reduce((n, e) => n + e.count, 0)
+  return c.entries.map((e) => {
+    const seg = { key: e.key, label: keyText(field, e.key), count: e.count, pct: e.pct }
+    if (!c.multiValued || listings === 0) return seg
+    const share = (e.count / listings) * 100
+    return {
+      ...seg,
+      pct: share,
+      figure: `${countOf(e.count, 'network')} (${e.pct.toFixed(1)}% of networks, ${share.toFixed(1)}% of listings)`,
+    }
+  })
+}
 
 /** Display text for a value: traffic ranges get spaced units; every other value is shown as stated. */
 const keyText = (field: CompositionField, k: string) => (field === 'tr' ? trafficLabel(k) : k)
@@ -194,15 +214,16 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
       />
 
       {data.map((f) => {
-        // A network can list several types, so shares add up past 100%: no 100% bar for that field.
-        const stacked = view === 'stacked' && !f.comps[0]?.multiValued
+        const multi = f.comps[0]?.multiValued ?? false
+        const stacked = view === 'stacked'
         return (
           <div key={f.field} className="comp-field">
             <h4 title={`PeeringDB field: ${f.pdb}`}>{f.title}</h4>
-            {f.comps[0]?.multiValued && (
+            {multi && (
               <p className="note">
-                Networks can list several types, so totals can exceed 100%
-                {view === 'stacked' && ' and this field stays as grouped bars'}.
+                {stacked
+                  ? 'Networks can list several types, so each bar splits all types listed at that IX: a network with two types counts once in each. Hover for the share of networks.'
+                  : 'Networks can list several types, so totals can exceed 100%.'}
               </p>
             )}
             {stacked ? (
@@ -213,21 +234,16 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
                 neutralKeys={f.order.filter((k) =>
                   f.field === 'tr' ? !TRAFFIC_ORDER.includes(k) : k === NOT_STATED,
                 )}
-                unit="network"
                 noun={f.noun}
                 legendLabel={`${f.title} colours`}
                 // Traffic ranges are a scale; other values are ordered by total networks across IXs.
                 scaleNote={f.field === 'tr' ? undefined : 'Light to dark: most to fewest networks across the selected IXs.'}
+                unit={multi ? 'listing' : 'network'}
                 rows={ixs.map((ix, i) => ({
                   ixId: ix.id,
                   ordinal: ordOf(ix.id),
                   name: ix.name,
-                  segments: f.comps[i].entries.map((e) => ({
-                    key: e.key,
-                    label: keyText(f.field, e.key),
-                    count: e.count,
-                    pct: e.pct,
-                  })),
+                  segments: stackSegments(f.field, f.comps[i]),
                 }))}
               />
             ) : (

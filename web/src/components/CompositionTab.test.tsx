@@ -6,6 +6,7 @@ import { CompositionTab } from './CompositionTab'
 beforeEach(() => localStorage.clear())
 
 const stacked = () => fireEvent.click(screen.getByRole('button', { name: 'Stacked' }))
+const grouped = () => fireEvent.click(screen.getByRole('button', { name: 'Grouped' }))
 
 // 200 ports: 198 at 1000, 1 at 1024 (0.5%), 1 at 2048 (0.5%).
 const ports = [
@@ -17,6 +18,7 @@ const ports = [
 describe('CompositionTab port speed', () => {
   test('rare speeds are grouped as Other until expanded; exact speeds are never merged', () => {
     render(<CompositionTab ixs={[makeIx(1, ports)]} nets={{}} />)
+    grouped()
     const list = () => within(screen.getByRole('list', { name: 'Port speed by IX' }))
     expect(list().getByText('1 Gbps')).toBeInTheDocument()
     expect(list().getByText('Other (2 speeds)')).toBeInTheDocument()
@@ -59,6 +61,7 @@ describe('CompositionTab grouped bars', () => {
       '65005': net([2]),
     }
     render(<CompositionTab ixs={[a, b]} nets={nets} />)
+    grouped()
     expect(screen.getByLabelText('IX1, Open: 1 (50.0%)')).toBeInTheDocument()
     expect(screen.getByLabelText('IX2, Open: 3 (75.0%)')).toBeInTheDocument()
     // a value missing at one IX still gets a zero bar there, so rows line up
@@ -77,6 +80,7 @@ describe('CompositionTab traffic level', () => {
 
   test('ranges read with spaced units in the bars and the stacked bar', () => {
     render(<CompositionTab ixs={[ix]} nets={nets} />)
+    grouped()
     expect(screen.getByText('100 Mbps – 1 Gbps')).toBeInTheDocument()
     expect(screen.queryByText('100-1000Mbps')).toBeNull()
     stacked()
@@ -92,25 +96,30 @@ describe('CompositionTab chart style toggle', () => {
     2: net([1], { t: ['NSP'], p: 'Selective' }),
   }
 
-  test('Stacked swaps every single-valued field to a 100% bar; network type stays grouped', () => {
+  test('Stacked is the default: a 100% bar per IX for every field, network type by listings', () => {
     render(<CompositionTab ixs={[ix]} nets={nets} />)
-    expect(screen.getByLabelText('IX1, Open: 1 (50.0%)')).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: 'IX1, Open: 1 network (50.0%)' })).toBeNull()
-
-    stacked()
     expect(screen.getByRole('button', { name: 'Stacked' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('img', { name: 'IX1, Open: 1 network (50.0%)' })).toBeInTheDocument()
     expect(screen.queryByLabelText('IX1, Open: 1 (50.0%)')).toBeNull()
-    // shares of network type add up past 100%, so it keeps its grouped bars
+    // 3 type listings from 2 networks: NSP is listed by both networks, Content by one
+    expect(
+      screen.getByRole('img', { name: 'IX1, NSP: 2 networks (100.0% of networks, 66.7% of listings)' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: 'IX1, Content: 1 network (50.0% of networks, 33.3% of listings)' }),
+    ).toBeInTheDocument()
+
+    grouped()
+    expect(screen.getByLabelText('IX1, Open: 1 (50.0%)')).toBeInTheDocument()
     expect(screen.getByLabelText('IX1, NSP: 2 (100.0%)')).toBeInTheDocument()
-    expect(screen.getByText(/stays as grouped bars/)).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'IX1, Open: 1 network (50.0%)' })).toBeNull()
   })
 
   test('the choice is remembered for the next visit', () => {
     const { unmount } = render(<CompositionTab ixs={[ix]} nets={nets} />)
-    stacked()
+    grouped()
     unmount()
     render(<CompositionTab ixs={[ix]} nets={nets} />)
-    expect(screen.getByRole('button', { name: 'Stacked' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Grouped' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
