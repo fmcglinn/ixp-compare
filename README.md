@@ -34,7 +34,9 @@ The URL holds the state, so a link shares the exact view
 
 ## Run locally
 
-You need [uv](https://docs.astral.sh/uv/), Node 24 and make.
+You need [uv](https://docs.astral.sh/uv/), Node and make. Use the Node version set in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml). uv installs the Python version set in
+`sync/.python-version`.
 
 ```sh
 make setup    # Python environment and web packages, from their lockfiles
