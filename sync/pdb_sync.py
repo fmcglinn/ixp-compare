@@ -3,7 +3,11 @@
 Does what `peeringdb sync` does, through peeringdb-py's Client, because the CLI catches any
 error from the download, logs it at INFO and exits 0 (peeringdb/commands.py, Sync.handle).
 Configuration is the client's own, from the same environment variables: PDB_ORM_DB_NAME,
-PDB_SYNC_CACHE_DIR, PDB_SYNC_API_KEY (optional), FAILED_ENTRIES_FILE, PDB_SYNC_URL, ...
+PDB_SYNC_CACHE_DIR, FAILED_ENTRIES_FILE, PDB_SYNC_URL, ...
+
+The sync is always anonymous. With an API key or a login, PeeringDB also returns contacts and
+IX-F member list URLs that it shows only to logged-in users, and the database must hold public
+data only. Any key or login in the environment or the config file is ignored, with a notice.
 
 A row that fails validation does not fail the run: the client records it in the failed-entries
 file and retries it on the next run, as the CLI does. This prints how many are recorded.
@@ -20,6 +24,9 @@ from peeringdb.client import Client
 from peeringdb.commands import Sync
 from peeringdb.util import load_failed_entries
 
+# The sync settings peeringdb-py turns into an Authorization header (peeringdb/fetch.py).
+CREDENTIALS = ("api_key", "user", "password")
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -30,6 +37,11 @@ def main(argv=None):
     cfg = config.load_config(os.environ.get("PEERINGDB_HOME", config.DEFAULT_CONFIG_DIR))
     if args.quiet:
         cfg["log"]["level"] = "WARNING"
+    if any(cfg["sync"].get(k) for k in CREDENTIALS):
+        print("Ignoring the PeeringDB API key or login that is configured: this sync is anonymous.",
+              file=sys.stderr)
+    for k in CREDENTIALS:
+        cfg["sync"][k] = ""
 
     try:
         client = Client(cfg)
