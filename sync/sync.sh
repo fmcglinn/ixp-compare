@@ -9,6 +9,7 @@ if [[ -f .env ]]; then set -a; . ./.env; set +a; fi
 export PDB_SYNC_API_KEY="${PDB_SYNC_API_KEY:-${PEERINGDB_API_KEY:-}}"
 export PDB_ORM_DB_NAME="$root/data/peeringdb.sqlite3"
 export PDB_SYNC_CACHE_DIR="$root/data/cache"
+export FAILED_ENTRIES_FILE="$root/data/failed_entries.json"
 mkdir -p data
 echo "api key: $([[ -n $PDB_SYNC_API_KEY ]] && echo set || echo none)"
 uv run --project sync --locked peeringdb sync -q
