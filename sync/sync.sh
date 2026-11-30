@@ -16,9 +16,9 @@ if [[ -n $PDB_SYNC_API_KEY ]]; then
 else
   echo "PeeringDB API key: none (anonymous, which is fine)"
 fi
-# -qq hides peeringdb-py's own "Syncing to <url>" line, which reads as if data were being sent.
-# This step only downloads.
+# Not `peeringdb sync`: that exits 0 when the download fails. pdb_sync.py exits non-zero,
+# so set -e stops here and the export never runs on stale data.
 echo "Downloading PeeringDB into data/peeringdb.sqlite3 ..."
-uv run --project sync --locked peeringdb sync -qq
+uv run --project sync --locked python -I sync/pdb_sync.py -q
 echo "Exporting the site data to web/public/data ..."
 uv run --project sync --locked python -I sync/export.py --db data/peeringdb.sqlite3 --out web/public/data
