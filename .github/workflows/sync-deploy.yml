@@ -39,7 +39,15 @@ jobs:
 
       # The cache is readable by any pull request's workflow, so it must only ever hold public data.
       # That is why the sync below is anonymous and the check after it gates the save.
+      #
+      # The scheduled run does not restore it: once a day the database is rebuilt from PeeringDB's
+      # public dump (about 10 minutes). The incremental sync never deletes a row and never
+      # rewrites one PeeringDB has not changed, so without this a row that should no longer be
+      # there, whether withdrawn upstream or written into a cache entry by something else, would
+      # be carried from run to run for good. Push and manual runs restore the newest entry to
+      # stay fast, so such a row can last until the next scheduled run, not longer.
       - name: Restore PeeringDB SQLite
+        if: github.event_name != 'schedule'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .pdb/peeringdb.sqlite3
