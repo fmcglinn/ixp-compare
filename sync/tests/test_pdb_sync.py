@@ -40,10 +40,11 @@ def stub(status):
 def run_sync(tmp_path):
     servers = []
 
-    def run(status, **extra_env):
+    def run(status, url_login="", **extra_env):
         server = stub(status)
         servers.append(server)
-        url = f"http://127.0.0.1:{server.server_port}"
+        # url_login is "user:password": a login written into both sync URLs.
+        url = f"http://{url_login + '@' if url_login else ''}127.0.0.1:{server.server_port}"
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("PDB_", "PEERINGDB_", "FAILED_ENTRIES"))}
         env.update(
@@ -93,6 +94,37 @@ def test_credentials_are_never_sent(run_sync, credentials):
     api_calls = [auth for path, auth in r.seen if path.startswith("/api/")]
     assert api_calls, "the test made no API request"
     assert api_calls == [None] * len(api_calls)
+
+
+def retry_one_row(run_sync, **kwargs):
+    """Sync into an existing database with one row to retry, so the API is called as well as the dump."""
+    assert run_sync(200).returncode == 0
+    (run_sync.tmp_path / "failed.json").write_text(json.dumps([FAILED]))
+    r = run_sync(200, **kwargs)
+    assert r.returncode == 0, r.stderr
+    assert [path for path, _ in r.seen if path.startswith("/api/")], "the test made no API request"
+    return r
+
+
+def test_login_in_the_sync_url_is_never_sent(run_sync):
+    # requests turns user:password@ in a URL into Basic auth by itself.
+    r = retry_one_row(run_sync, url_login="someone:secret-password")
+    assert "this sync is anonymous" in r.stderr
+    assert [auth for _, auth in r.seen] == [None] * len(r.seen)
+
+
+def test_login_in_the_sync_url_is_not_printed_when_the_download_fails(run_sync):
+    r = run_sync(503, url_login="someone:secret-password")
+    assert r.returncode != 0
+    assert "secret-password" not in r.stdout + r.stderr
+
+
+def test_netrc_login_is_never_sent(run_sync):
+    # requests reads a login for the host from the netrc file when it is given none.
+    netrc = run_sync.tmp_path / "netrc"
+    netrc.write_text("machine 127.0.0.1 login someone password secret-password\n")
+    r = retry_one_row(run_sync, NETRC=str(netrc))
+    assert [auth for _, auth in r.seen] == [None] * len(r.seen)
 
 
 def test_no_notice_without_credentials(run_sync):
