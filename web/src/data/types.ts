@@ -82,9 +82,6 @@ export interface IxDetail {
   media: string | null
   website: string | null
   url_stats: string | null
-  tech_email: string | null
-  policy_email: string | null
-  sales_email: string | null
   service_level: string | null
   terms: string | null
   proto_unicast: boolean | null

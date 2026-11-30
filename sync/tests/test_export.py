@@ -115,6 +115,12 @@ def test_empty_strings_become_null(data):
     assert data["details"][1]["ixlans"][0]["name"] is None
 
 
+def test_contact_emails_are_not_exported(data):
+    # The site shows no contact addresses, so none are published.
+    for detail in data["details"].values():
+        assert not [k for k in detail if "email" in k]
+
+
 def test_net_types_are_split_not_guessed(data):
     assert data["nets"]["64496"]["t"] == ["NSP", "Cable/DSL/ISP"]
     assert data["nets"]["64497"]["t"] == []
