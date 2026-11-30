@@ -22,7 +22,7 @@ import sys
 from peeringdb import config
 from peeringdb.client import Client
 from peeringdb.commands import Sync
-from peeringdb.util import load_failed_entries
+from peeringdb.util import load_failed_entries, save_failed_entries
 
 # The sync settings peeringdb-py turns into an Authorization header (peeringdb/fetch.py).
 CREDENTIALS = ("api_key", "user", "password")
@@ -43,11 +43,21 @@ def main(argv=None):
     for k in CREDENTIALS:
         cfg["sync"][k] = ""
 
+    db = cfg["orm"]["database"]
+    new_database = db["engine"] == "sqlite3" and not os.path.exists(db["name"])
+
     try:
         client = Client(cfg)
         # Retry rows that failed on an earlier run. Per-row errors stay in the file.
         failed = load_failed_entries(cfg)
-        if failed:
+        if failed and new_database:
+            # The list was written for a database that is gone. Retrying a row now would put it,
+            # and the organisation it belongs to, into empty tables. The client takes a table
+            # with any row as already loaded, so it would skip the public dump for those tables
+            # and fetch tens of thousands of rows from the API one at a time. The download below
+            # covers every row, and records again any that fail.
+            save_failed_entries(cfg, [])
+        elif failed:
             Sync.retry_failed_entries(client, failed)
         # Incremental from the newest row in the database; the public dump if it is empty.
         client.update_all()

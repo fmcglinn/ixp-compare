@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "pdb_sync.py"
+FAILED = {"resource_tag": "fac", "pk": 1, "error": "x"}
 
 
 def stub(status):
@@ -83,8 +84,9 @@ def test_successful_download_exits_zero(run_sync):
 ])
 def test_credentials_are_never_sent(run_sync, credentials):
     # A row recorded as failed is retried through the API, the path that would carry the key.
-    (run_sync.tmp_path / "failed.json").write_text(
-        json.dumps([{"resource_tag": "fac", "pk": 1, "error": "x"}]))
+    # The retry only happens on a database that already exists, so make one first.
+    assert run_sync(200).returncode == 0
+    (run_sync.tmp_path / "failed.json").write_text(json.dumps([FAILED]))
     r = run_sync(200, **credentials)
     assert r.returncode == 0, r.stderr
     assert "this sync is anonymous" in r.stderr
@@ -96,3 +98,22 @@ def test_credentials_are_never_sent(run_sync, credentials):
 def test_no_notice_without_credentials(run_sync):
     r = run_sync(200)
     assert "anonymous" not in r.stderr
+
+
+def test_new_database_does_not_retry_a_leftover_failed_list(run_sync):
+    # A retry before the first download would leave rows in empty tables, and the client would
+    # then skip the public dump for them.
+    failed = run_sync.tmp_path / "failed.json"
+    failed.write_text(json.dumps([FAILED]))
+    r = run_sync(200)
+    assert r.returncode == 0, r.stderr
+    assert not [path for path, _ in r.seen if path.startswith("/api/")]
+    assert json.loads(failed.read_text()) == []
+
+
+def test_existing_database_retries_the_failed_list(run_sync):
+    assert run_sync(200).returncode == 0
+    (run_sync.tmp_path / "failed.json").write_text(json.dumps([FAILED]))
+    r = run_sync(200)
+    assert r.returncode == 0, r.stderr
+    assert [path for path, _ in r.seen if path.startswith("/api/fac")]
