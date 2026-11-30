@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
 import { clearDataCache } from './data/load'
+import { fmtLocal } from './lib/format'
 import { makeIx, port } from './lib/testFixtures'
 import { entry } from './test/indexFixtures'
 
@@ -69,7 +70,12 @@ describe('App URL state', () => {
   test('footer shows data freshness and counts', async () => {
     render(<App />)
     const freshness = await screen.findByText(/as of/)
-    expect(freshness.closest('span[title]')).toHaveTextContent('Data: PeeringDB · as of 5 Nov 2026, 07:12 UTC')
+    // The visible time is in the viewer's zone, so compare against the same formatter; UTC is on hover.
+    const local = fmtLocal('2026-11-05 07:12:34')
+    expect(freshness.closest('span[title]')).toHaveTextContent(`Data: PeeringDB · as of ${local}`)
+    const time = freshness.closest('span[title]')!.querySelector('time')!
+    expect(time).toHaveAttribute('title', '5 Nov 2026, 07:12 UTC')
+    expect(time).toHaveAttribute('dateTime', '2026-11-05T07:12:34.000Z')
     expect(freshness.closest('span[title]')).toHaveAttribute('title', 'Exported 5 Nov 2026, 07:23 UTC')
     expect(screen.getByText('2 IXs · 3 networks · 0 facilities')).toBeInTheDocument()
   })

@@ -55,6 +55,33 @@ export function fmtUtc(s: string): string {
   return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}, ${m[4]}:${m[5]} UTC`
 }
 
+/** Parse a UTC timestamp in either shape `fmtUtc` accepts. The offset-less PeeringDB form is UTC, never local. */
+export function parseUtc(s: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(s)
+  if (!m) return null
+  const [y, mo, d, h, mi, sec] = m.slice(1).map((x) => Number(x ?? 0))
+  return new Date(Date.UTC(y, mo - 1, d, h, mi, sec))
+}
+
+/**
+ * A UTC timestamp in the viewer's locale and timezone, e.g. "5 Nov 2026, 8:12 pm NZDT".
+ * `locale` and `timeZone` default to the browser's; they are parameters only for tests.
+ * Anything unparseable is returned unchanged.
+ */
+export function fmtLocal(s: string, opts: { locale?: string; timeZone?: string } = {}): string {
+  const d = parseUtc(s)
+  if (!d) return s
+  return new Intl.DateTimeFormat(opts.locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+    timeZone: opts.timeZone,
+  }).format(d)
+}
+
 /** The date part of a PeeringDB timestamp ("2010-07-29 00:00:00" -> "2010-07-29"). */
 export const fmtDate = (s: string) => (/^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : s)
 

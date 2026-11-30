@@ -1,6 +1,6 @@
 import type { Resource } from '../data/load'
 import type { MetaFile } from '../data/types'
-import { fmtInt, fmtUtc } from '../lib/format'
+import { fmtInt, fmtLocal, fmtUtc, parseUtc } from '../lib/format'
 import { ExtLink } from './common'
 
 const PDB = <ExtLink href="https://www.peeringdb.com/">PeeringDB</ExtLink>
@@ -35,7 +35,19 @@ export function Footer({ meta }: { meta: Resource<MetaFile> }) {
     <footer className="footer">
       <span title={`Exported ${fmtUtc(m.exported_at)}`}>
         Data: {PDB}
-        {m.data_updated && <> · as of <span className="num">{fmtUtc(m.data_updated)}</span></>}
+        {m.data_updated && (
+          <>
+            {' '}
+            · as of{' '}
+            <time
+              className="num"
+              dateTime={parseUtc(m.data_updated)?.toISOString()}
+              title={fmtUtc(m.data_updated)}
+            >
+              {fmtLocal(m.data_updated)}
+            </time>
+          </>
+        )}
       </span>
       <span className="num">
         {fmtInt(m.counts.ix)} IXs · {fmtInt(m.counts.net)} networks · {fmtInt(m.counts.fac)} facilities
