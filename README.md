@@ -8,6 +8,8 @@ several, and where your own network could peer. The data comes from
 [PeeringDB](https://www.peeringdb.com/), refreshed daily. This project isn't affiliated with
 PeeringDB.
 
+**Try it: [ixp.showroute.dev](https://ixp.showroute.dev)**
+
 ## What it shows
 
 Pick any number of IXs, then switch between these tabs:
