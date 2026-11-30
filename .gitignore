@@ -8,5 +8,6 @@ web/dist/
 web/public/data/
 .wrangler/
 .DS_Store
+.idea/
 .env
 .env.*
