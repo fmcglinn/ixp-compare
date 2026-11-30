@@ -11,6 +11,14 @@ export PDB_ORM_DB_NAME="$root/data/peeringdb.sqlite3"
 export PDB_SYNC_CACHE_DIR="$root/data/cache"
 export FAILED_ENTRIES_FILE="$root/data/failed_entries.json"
 mkdir -p data
-echo "api key: $([[ -n $PDB_SYNC_API_KEY ]] && echo set || echo none)"
-uv run --project sync --locked peeringdb sync -q
+if [[ -n $PDB_SYNC_API_KEY ]]; then
+  echo "PeeringDB API key: set"
+else
+  echo "PeeringDB API key: none (anonymous, which is fine)"
+fi
+# -qq hides peeringdb-py's own "Syncing to <url>" line, which reads as if data were being sent.
+# This step only downloads.
+echo "Downloading PeeringDB into data/peeringdb.sqlite3 ..."
+uv run --project sync --locked peeringdb sync -qq
+echo "Exporting the site data to web/public/data ..."
 uv run --project sync --locked python -I sync/export.py --db data/peeringdb.sqlite3 --out web/public/data
