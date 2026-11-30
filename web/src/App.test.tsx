@@ -73,4 +73,12 @@ describe('App URL state', () => {
     expect(freshness.closest('span[title]')).toHaveAttribute('title', 'Exported 5 Nov 2026, 07:23 UTC')
     expect(screen.getByText('2 IXs · 3 networks · 0 facilities')).toBeInTheDocument()
   })
+
+  test('footer links to the source, as the licence requires', async () => {
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Source' })).toHaveAttribute(
+      'href',
+      'https://github.com/fmcglinn/ixp-compare',
+    )
+  })
 })
