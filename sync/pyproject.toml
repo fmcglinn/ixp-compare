@@ -1,0 +1,17 @@
+# Environment for the PeeringDB sync and the exporter tests. Not an installable package.
+# Every direct and indirect dependency is pinned in uv.lock; Dependabot (uv ecosystem) proposes bumps.
+# Run from the repo root: uv run --project sync --locked peeringdb sync
+[project]
+name = "ixp-compare-sync"
+version = "0"
+requires-python = ">=3.12"
+dependencies = [
+  "peeringdb==2.5.0",
+  "django-peeringdb==3.7.0",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[tool.uv]
+package = false

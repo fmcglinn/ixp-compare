@@ -1,0 +1,3 @@
+# CI tool pins. Dependabot (pip ecosystem, /ci) proposes bumps as PRs.
+# Never edit a version from memory: look up the current release, and respect the 7-day cooldown.
+uv==0.13.9

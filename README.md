@@ -28,11 +28,12 @@ State lives in the URL (`?ix=26,31,171&tab=overlap&asn=AS64496`), and every tabl
 ## Local setup
 
 ```sh
-uv venv .venv --python 3.12
-uv pip install --python .venv/bin/python -r sync/requirements.txt pytest
 sync/sync.sh                 # first run pulls the public dump (~4 min), then ~20 s incremental
 cd web && npm ci && npm run dev
 ```
+
+`sync/sync.sh` needs [uv](https://docs.astral.sh/uv/). It builds the Python environment from
+`sync/uv.lock`, which pins every direct and indirect package.
 
 Optional: put `PEERINGDB_API_KEY=...` in `.env` (gitignored) for higher API rate limits.
 Anonymous sync works.
@@ -40,7 +41,7 @@ Anonymous sync works.
 ## Tests
 
 ```sh
-.venv/bin/pytest -q sync/tests
+uv run --project sync --locked --group dev pytest -q sync/tests
 cd web && npm test && npx tsc -b && npx oxlint
 ```
 

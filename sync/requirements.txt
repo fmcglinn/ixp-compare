@@ -1,2 +1,0 @@
-peeringdb==2.5.0
-django-peeringdb==3.7.0

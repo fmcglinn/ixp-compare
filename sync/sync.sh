@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Local sync + export. Usage: sync/sync.sh
-# Uses data/ for the SQLite and dump cache, and .venv for peeringdb-py.
+# Uses data/ for the SQLite and dump cache, and uv's locked environment (sync/uv.lock) for peeringdb-py.
 # Reads PEERINGDB_API_KEY from .env if present (optional; anonymous sync works).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,5 +11,5 @@ export PDB_ORM_DB_NAME="$root/data/peeringdb.sqlite3"
 export PDB_SYNC_CACHE_DIR="$root/data/cache"
 mkdir -p data
 echo "api key: $([[ -n $PDB_SYNC_API_KEY ]] && echo set || echo none)"
-.venv/bin/peeringdb sync -q
-.venv/bin/python -I sync/export.py --db data/peeringdb.sqlite3 --out web/public/data
+uv run --project sync --locked peeringdb sync -q
+uv run --project sync --locked python -I sync/export.py --db data/peeringdb.sqlite3 --out web/public/data
