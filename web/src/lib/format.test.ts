@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { fmtDate, fmtLocal, fmtUtc, parseUtc } from './format'
+import { fmtDate, fmtLocal, fmtUtc, parseUtc, safeHref } from './format'
 
 describe('fmtUtc', () => {
   test.each([
@@ -42,4 +42,26 @@ describe('fmtLocal', () => {
   test('UTC stays UTC', () =>
     expect(fmtLocal('2026-11-05T07:26:57+00:00', { locale: 'en-GB', timeZone: 'UTC' })).toMatch(/07:26.*UTC/))
   test('garbage passes through', () => expect(fmtLocal('not a date')).toBe('not a date'))
+})
+
+describe('safeHref', () => {
+  test.each([
+    ['https://example.net/', 'https://example.net/'],
+    ['http://example.net/stats?x=1', 'http://example.net/stats?x=1'],
+    ['javascript:alert(1)', null],
+    ['example.net', null],
+    ['', null],
+    [null, null],
+  ])('%s -> %s', (url, out) => expect(safeHref(url)).toBe(out))
+
+  // What comes before an @ in the host part is a login, not the site: the first of these reads
+  // as example.org and opens other.example. Such a URL is shown as text, not linked.
+  test.each([
+    'https://www.example.org@other.example/',
+    'https://www.example.org:443@other.example/',
+    'http://webmaster@example.net',
+  ])('%s has a login part, so it is not linked', (url) => expect(safeHref(url)).toBeNull())
+
+  test('an @ after the host part is not a login', () =>
+    expect(safeHref('https://example.net/@someone')).toBe('https://example.net/@someone'))
 })

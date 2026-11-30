@@ -15,11 +15,16 @@ export function stated<T>(v: T | null | undefined, f: (x: T) => string = String)
 
 export const yesNo = (b: boolean | null) => stated(b, (x) => (x ? 'Yes' : 'No'))
 
-/** Only http(s) URLs become links; anything else is shown as text. */
+/**
+ * Only http(s) URLs become links; anything else is shown as text. So is a URL with a login part
+ * (user@ or user:password@ before the host): the link text is the string as PeeringDB gives it,
+ * and https://www.example.org@other.example/ reads as one site and opens the other.
+ */
 export function safeHref(url: string | null): string | null {
   if (!url) return null
   try {
     const u = new URL(url)
+    if (u.username || u.password) return null
     return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null
   } catch {
     return null

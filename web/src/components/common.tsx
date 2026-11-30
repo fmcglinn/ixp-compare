@@ -69,7 +69,7 @@ export function ExtLink({ href, children }: { href: string; children: ReactNode 
   )
 }
 
-/** A PeeringDB-supplied URL: linked when http(s), shown as text otherwise, "Not stated" when null. */
+/** A PeeringDB-supplied URL: linked when safeHref allows it, shown as text otherwise, "Not stated" when null. */
 export function UrlValue({ url }: { url: string | null }) {
   if (!url) return <NotStated />
   const href = safeHref(url)
