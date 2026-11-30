@@ -21,9 +21,13 @@ State lives in the URL (`?ix=26,31,171&tab=overlap&asn=AS64496`), and every tabl
 | `sync/sync.sh` | Local incremental PeeringDB sync, then export |
 | `sync/export.py` | SQLite (django_peeringdb schema) → `web/public/data/*.json` |
 | `sync/tests/` | Exporter tests (pytest) |
+| `sync/pyproject.toml`, `sync/uv.lock` | Python environment for the sync and tests, fully pinned |
 | `web/` | Vite + React + TS app; contract in `web/src/data/types.ts` |
+| `web/public/_headers` | Response headers for the deployed site, including the Content-Security-Policy |
 | `wrangler.jsonc` | Cloudflare config: static assets from `web/dist`, no Worker script |
-| `.github/workflows/sync-deploy.yml` | Daily sync → test → build → `wrangler deploy` |
+| `.github/workflows/ci.yml` | Tests, lint and build on every pull request |
+| `.github/workflows/sync-deploy.yml` | Daily sync → test → build, then `wrangler deploy` in a separate job |
+| `.github/dependabot.yml` | Weekly dependency update pull requests |
 
 ## Local setup
 
@@ -36,7 +40,8 @@ cd web && npm ci && npm run dev
 `sync/uv.lock`, which pins every direct and indirect package.
 
 Optional: put `PEERINGDB_API_KEY=...` in `.env` (gitignored) for higher API rate limits.
-Anonymous sync works.
+Anonymous sync works. A keyed sync also stores contacts that PeeringDB shows only to logged-in
+users, so keep a keyed `data/peeringdb.sqlite3` on your own machine.
 
 ## Tests
 
@@ -45,14 +50,41 @@ uv run --project sync --locked --group dev pytest -q sync/tests
 cd web && npm test && npx tsc -b && npx oxlint
 ```
 
+Pull requests run the same checks in CI. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Deploy (GitHub Actions → Cloudflare Workers static assets)
 
-Repo secrets:
+The workflow has two jobs. `build` syncs PeeringDB, runs the tests and builds the site, and holds
+no secrets. `deploy` publishes the built files and is the only job that sees the Cloudflare
+secrets, which live in the `production` environment:
 
 - `CLOUDFLARE_API_TOKEN`: account-scoped token with **Workers Scripts: Edit**
 - `CLOUDFLARE_ACCOUNT_ID`
-- `PEERINGDB_API_KEY`: optional
+
+CI syncs PeeringDB without an API key. The SQLite is cached between runs, so daily syncs are
+incremental. Pull request workflows can read that cache, so it must only hold public data; the
+workflow checks this before saving it.
 
 Manual deploy (needs `CLOUDFLARE_ACCOUNT_ID` in `.env`):
 `npm --prefix web run build && npx --prefix web wrangler deploy`.
-The workflow caches the PeeringDB SQLite between runs, so daily syncs are incremental.
+
+## Security
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Copyright (C) 2026 Fraser McGlinn
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License as published by the Free Software Foundation, version 3.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+[LICENSE](LICENSE) for the full text.
+
+If you run a modified version as a public site, the licence requires you to offer its source to
+the people who use it. The "Source" link in the footer is where this site does that.
+
+The licence covers the code only. The data comes from [PeeringDB](https://www.peeringdb.com/) and
+stays under PeeringDB's [acceptable use policy](https://www.peeringdb.com/aup).

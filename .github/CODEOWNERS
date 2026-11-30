@@ -1,0 +1,5 @@
+# Every change needs a review from the maintainer. Workflows and deploy config decide what runs
+# with access to the deploy secrets, so they are listed explicitly as well.
+*                @fmcglinn
+/.github/        @fmcglinn
+/wrangler.jsonc  @fmcglinn
