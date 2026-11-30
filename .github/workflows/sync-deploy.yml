@@ -49,7 +49,7 @@ jobs:
       - name: Sync PeeringDB anonymously (incremental when cache hit, public dump otherwise)
         run: |
           mkdir -p .pdb
-          uv run --project sync --locked --no-dev peeringdb sync
+          uv run --project sync --locked --no-dev python -I sync/pdb_sync.py
 
       - name: Check the database holds only public contact data
         run: |
