@@ -1,93 +1,82 @@
 # ixp-compare
 
-Compare any number of Internet Exchange Points side by side using a local copy of PeeringDB.
-The site is fully static, built from that copy, and can be served from Cloudflare Workers static assets
-or any static host.
+[![CI](https://github.com/fmcglinn/ixp-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/fmcglinn/ixp-compare/actions/workflows/ci.yml)
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](LICENSE)
 
-Tabs: **Overview** · **Overlap** (N-way, by ASN) · **Composition** · **Facilities** · **My ASN**.
-State lives in the URL (`?ix=26,31,171&tab=overlap&asn=AS64496`), and every table exports to CSV.
+Compare Internet Exchange Points side by side: which networks are at each one, which are at
+several, and where your own network could peer. The data comes from
+[PeeringDB](https://www.peeringdb.com/), refreshed daily. This project isn't affiliated with
+PeeringDB.
+
+## What it shows
+
+Pick any number of IXs, then switch between these tabs:
+
+- **Overview**: members, ports, capacity, IPv6 and route-server figures, side by side.
+- **Overlap**: which networks are at which IXs (N-way, by ASN).
+- **Composition**: members broken down by what they state about themselves, such as port speed,
+  traffic and network type.
+- **Facilities**: the facilities each IX lists, by operator.
+- **My ASN**: enter your ASN to see the networks you'd newly reach at each IX.
+
+The URL holds the state, so a link shares the exact view
+(`?ix=26,31,171&tab=overlap&asn=AS64496`). Every table exports to CSV.
 
 ## Data rules
 
-- Values are shown as PeeringDB states them. Empty fields render as "Not stated".
-- Networks are matched across IXs **by ASN only**.
-- "Same metro" suggestions use only an exact PeeringDB `city`+`country` match or a shared `campus`.
-- Composition and traffic figures are self-reported by networks in PeeringDB.
+- Values are shown as PeeringDB states them. An empty field shows as "Not stated", never a guess.
+- Networks are matched across IXs **by ASN only**, never by name or by similarity.
+- "Same metro" suggestions use only an exact PeeringDB `city` + `country` match or a shared `campus`.
+- Composition and traffic figures are what networks report about themselves in PeeringDB.
+- Nothing is merged, derived or classified. The site only counts what PeeringDB records.
 
-## Layout
+## Run locally
 
-| Path | What |
-|---|---|
-| `sync/sync.sh` | Local incremental PeeringDB sync, then export |
-| `sync/export.py` | SQLite (django_peeringdb schema) → `web/public/data/*.json` |
-| `sync/tests/` | Exporter tests (pytest) |
-| `sync/pyproject.toml`, `sync/uv.lock` | Python environment for the sync and tests, fully pinned |
-| `web/` | Vite + React + TS app; contract in `web/src/data/types.ts` |
-| `web/public/_headers` | Response headers for the deployed site, including the Content-Security-Policy |
-| `Makefile` | Local setup, tests and checks; CI runs the same targets |
-| `wrangler.jsonc` | Cloudflare config: static assets from `web/dist`, no Worker script |
-| `.github/workflows/ci.yml` | Tests, lint and build on every pull request |
-| `.github/workflows/sync-deploy.yml` | Daily sync → test → build, then `wrangler deploy` in a separate job |
-| `.github/dependabot.yml` | Weekly dependency update pull requests |
-
-## Local setup
+You need [uv](https://docs.astral.sh/uv/), Node 24 and make.
 
 ```sh
-make setup                   # Python environment and web packages, both from their lockfiles
-make sync                    # first run pulls the public dump (~4 min), then ~20 s incremental
-make dev
+make setup    # Python environment and web packages, from their lockfiles
+make sync     # pull PeeringDB: ~4 min the first time, ~20 s after that
+make dev      # dev server with hot reload
+make check    # everything CI runs: tests, lint, type-check, build
+make serve    # the built site as deployed, with its response headers
 ```
 
-You need [uv](https://docs.astral.sh/uv/), Node 24 and make. `make help` lists every target.
-The Python environment is built from `sync/uv.lock`, which pins every direct and indirect package.
+`make help` lists every target.
 
-Optional: put `PEERINGDB_API_KEY=...` in `.env` (gitignored) for higher API rate limits.
-Anonymous sync works. A keyed sync also stores contacts that PeeringDB shows only to logged-in
-users, so keep a keyed `data/peeringdb.sqlite3` on your own machine.
+You don't need a PeeringDB API key. With `PEERINGDB_API_KEY=...` in `.env` (gitignored) you get
+higher rate limits, but the sync also stores contacts that PeeringDB shows only to logged-in
+users. **Never publish a `data/peeringdb.sqlite3` built with a key.**
 
-## Tests
+## Self-hosting
 
-```sh
-make check                   # exporter tests, web tests, lint, type-check and build
-make test-sync               # or one part at a time: test-sync, test-web, lint, build
-make serve                   # serve the built site as deployed, with its response headers
-```
+The build is static files in `web/dist`, so any static host can serve them. This repo deploys to
+Cloudflare Workers static assets (`wrangler.jsonc`, no Worker script) through
+`.github/workflows/sync-deploy.yml`, once a day:
 
-Pull requests run the same targets in CI. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- The `build` job syncs PeeringDB without a key, runs the tests and builds. It holds no secrets.
+- The `deploy` job publishes the build. It is the only job that sees the secrets, which are
+  `CLOUDFLARE_API_TOKEN` (**Workers Scripts: Edit**) and `CLOUDFLARE_ACCOUNT_ID`, both in the
+  `production` environment.
 
-## Deploy (GitHub Actions → Cloudflare Workers static assets)
+The PeeringDB SQLite is cached between runs. Pull request workflows can read that cache, so it
+must only hold public data. The workflow checks this before it saves the cache.
 
-The workflow has two jobs. `build` syncs PeeringDB, runs the tests and builds the site, and holds
-no secrets. `deploy` publishes the built files and is the only job that sees the Cloudflare
-secrets, which live in the `production` environment:
-
-- `CLOUDFLARE_API_TOKEN`: account-scoped token with **Workers Scripts: Edit**
-- `CLOUDFLARE_ACCOUNT_ID`
-
-CI syncs PeeringDB without an API key. The SQLite is cached between runs, so daily syncs are
-incremental. Pull request workflows can read that cache, so it must only hold public data; the
-workflow checks this before saving it.
-
-Manual deploy (needs `CLOUDFLARE_ACCOUNT_ID` in `.env`):
+To deploy by hand, put `CLOUDFLARE_ACCOUNT_ID` in `.env` and run
 `npm --prefix web run build && npx --prefix web wrangler deploy`.
 
-## Security
+## Contributing
 
-To report a vulnerability, see [SECURITY.md](SECURITY.md).
+Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see
+[SECURITY.md](SECURITY.md). Please don't open a public issue for it.
 
 ## Licence
 
-Copyright (C) 2026 Fraser McGlinn
+Copyright (C) 2026 Fraser McGlinn. Licensed under the
+[GNU Affero General Public License v3.0](LICENSE).
 
-This program is free software: you can redistribute it and/or modify it under the terms of the
-GNU Affero General Public License as published by the Free Software Foundation, version 3.
+If you run a modified version as a public site, you must offer its source to the people who use
+it. The site's footer has a "Source" link for this.
 
-This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
-even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
-[LICENSE](LICENSE) for the full text.
-
-If you run a modified version as a public site, the licence requires you to offer its source to
-the people who use it. The "Source" link in the footer is where this site does that.
-
-The licence covers the code only. The data comes from [PeeringDB](https://www.peeringdb.com/) and
-stays under PeeringDB's [acceptable use policy](https://www.peeringdb.com/aup).
+The licence covers the code only. The data stays under PeeringDB's
+[acceptable use policy](https://www.peeringdb.com/aup).

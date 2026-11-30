@@ -5,14 +5,22 @@ can be agreed before you write the code.
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/), Node 24 and make. No API key or secret is needed for
-anything below. `make help` lists every target.
+Follow [Run locally](README.md#run-locally) in the README. Nothing in this guide needs an API key
+or a secret.
 
-```sh
-make setup                   # Python environment and web packages, both from their lockfiles
-make sync                    # pulls PeeringDB into data/ and writes web/public/data
-make dev
-```
+## Layout
+
+| Path | What |
+|---|---|
+| `sync/sync.sh` | Incremental PeeringDB sync, then export |
+| `sync/export.py` | SQLite (django_peeringdb schema) → `web/public/data/*.json` |
+| `sync/tests/` | Exporter tests (pytest) |
+| `sync/pyproject.toml`, `sync/uv.lock` | Python environment, every package pinned |
+| `web/` | Vite + React + TypeScript app; the data contract is `web/src/data/types.ts` |
+| `web/public/_headers` | Response headers for the deployed site, including the Content-Security-Policy |
+| `Makefile` | Setup, tests and checks; CI runs the same targets |
+| `wrangler.jsonc` | Cloudflare config: static assets from `web/dist`, no Worker script |
+| `.github/workflows/` | `ci.yml` on pull requests; `sync-deploy.yml` daily sync, build and deploy |
 
 ## Before you open a pull request
 
@@ -25,11 +33,7 @@ it starts.
 
 ## Data rules
 
-These are the point of the project, so changes have to keep them:
-
-- Values are shown as PeeringDB states them. An empty field is "Not stated", never a guess.
-- Networks are matched across IXs by ASN only. Nothing is matched by name or by similarity.
-- Nothing is merged, derived or classified beyond counting what PeeringDB records.
+The [data rules](README.md#data-rules) are the point of the project. A change has to keep them.
 
 ## Dependencies
 
