@@ -24,6 +24,7 @@ State lives in the URL (`?ix=26,31,171&tab=overlap&asn=AS64496`), and every tabl
 | `sync/pyproject.toml`, `sync/uv.lock` | Python environment for the sync and tests, fully pinned |
 | `web/` | Vite + React + TS app; contract in `web/src/data/types.ts` |
 | `web/public/_headers` | Response headers for the deployed site, including the Content-Security-Policy |
+| `Makefile` | Local setup, tests and checks; CI runs the same targets |
 | `wrangler.jsonc` | Cloudflare config: static assets from `web/dist`, no Worker script |
 | `.github/workflows/ci.yml` | Tests, lint and build on every pull request |
 | `.github/workflows/sync-deploy.yml` | Daily sync → test → build, then `wrangler deploy` in a separate job |
@@ -32,12 +33,13 @@ State lives in the URL (`?ix=26,31,171&tab=overlap&asn=AS64496`), and every tabl
 ## Local setup
 
 ```sh
-sync/sync.sh                 # first run pulls the public dump (~4 min), then ~20 s incremental
-cd web && npm ci && npm run dev
+make setup                   # Python environment and web packages, both from their lockfiles
+make sync                    # first run pulls the public dump (~4 min), then ~20 s incremental
+make dev
 ```
 
-`sync/sync.sh` needs [uv](https://docs.astral.sh/uv/). It builds the Python environment from
-`sync/uv.lock`, which pins every direct and indirect package.
+You need [uv](https://docs.astral.sh/uv/), Node 24 and make. `make help` lists every target.
+The Python environment is built from `sync/uv.lock`, which pins every direct and indirect package.
 
 Optional: put `PEERINGDB_API_KEY=...` in `.env` (gitignored) for higher API rate limits.
 Anonymous sync works. A keyed sync also stores contacts that PeeringDB shows only to logged-in
@@ -46,11 +48,12 @@ users, so keep a keyed `data/peeringdb.sqlite3` on your own machine.
 ## Tests
 
 ```sh
-uv run --project sync --locked --group dev pytest -q sync/tests
-cd web && npm test && npx tsc -b && npx oxlint
+make check                   # exporter tests, web tests, lint, type-check and build
+make test-sync               # or one part at a time: test-sync, test-web, lint, build
+make serve                   # serve the built site as deployed, with its response headers
 ```
 
-Pull requests run the same checks in CI. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Pull requests run the same targets in CI. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Deploy (GitHub Actions → Cloudflare Workers static assets)
 

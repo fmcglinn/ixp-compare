@@ -71,7 +71,7 @@ jobs:
 
       - name: Test and run exporter
         run: |
-          uv run --project sync --locked --group dev pytest -q sync/tests
+          make test-sync
           uv run --project sync --locked python -I sync/export.py --db .pdb/peeringdb.sqlite3 --out web/public/data
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -80,12 +80,10 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Test and build web
-        working-directory: web
+      - name: Test, lint and build web
         run: |
-          npm ci
-          npm test
-          npm run build
+          make setup-web
+          make test-web lint build
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

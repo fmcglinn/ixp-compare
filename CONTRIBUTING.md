@@ -5,22 +5,22 @@ can be agreed before you write the code.
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/) and Node 24. No API key or secret is needed for anything
-below.
+You need [uv](https://docs.astral.sh/uv/), Node 24 and make. No API key or secret is needed for
+anything below. `make help` lists every target.
 
 ```sh
-sync/sync.sh                 # pulls PeeringDB into data/ and writes web/public/data
-cd web && npm ci && npm run dev
+make setup                   # Python environment and web packages, both from their lockfiles
+make sync                    # pulls PeeringDB into data/ and writes web/public/data
+make dev
 ```
 
 ## Before you open a pull request
 
 ```sh
-uv run --project sync --locked --group dev pytest -q sync/tests
-cd web && npm test && npx tsc -b && npx oxlint && npm run build
+make check
 ```
 
-CI runs the same checks. On a first contribution, a maintainer has to approve the CI run before
+CI runs the same targets. On a first contribution, a maintainer has to approve the CI run before
 it starts.
 
 ## Data rules

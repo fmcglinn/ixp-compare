@@ -30,7 +30,7 @@ jobs:
         run: pipx install "$(grep -E '^uv==' ci/requirements.txt)"
 
       - name: Test exporter
-        run: uv run --project sync --locked --group dev pytest -q sync/tests
+        run: make test-sync
 
   web:
     runs-on: ubuntu-latest
@@ -47,9 +47,6 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Test, lint and build web
-        working-directory: web
         run: |
-          npm ci
-          npm test
-          npx oxlint
-          npm run build
+          make setup-web
+          make test-web lint build
