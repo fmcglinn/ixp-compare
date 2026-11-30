@@ -51,17 +51,8 @@ jobs:
           mkdir -p .pdb
           uv run --project sync --locked --no-dev python -I sync/pdb_sync.py
 
-      - name: Check the database holds only public contact data
-        run: |
-          python3 -I - <<'EOF'
-          import sqlite3, sys
-          conn = sqlite3.connect("file:.pdb/peeringdb.sqlite3?mode=ro", uri=True)
-          n = conn.execute(
-              "SELECT count(*) FROM peeringdb_network_contact WHERE visible IS NOT 'Public'"
-          ).fetchone()[0]
-          print(f"non-public contact rows: {n}")
-          sys.exit(1 if n else 0)
-          EOF
+      - name: Check the database holds only public data
+        run: python3 -I sync/check_public.py --db .pdb/peeringdb.sqlite3
 
       - name: Save PeeringDB SQLite
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
