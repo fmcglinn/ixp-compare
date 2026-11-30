@@ -63,8 +63,8 @@ updates:
       python:
         patterns: ["*"]
 
-  # web/package.json and web/package-lock.json. The deploy job reads its Wrangler version from
-  # this lockfile, so these PRs move it too.
+  # web/package.json and web/package-lock.json. The deploy job installs Wrangler from this
+  # lockfile, so these PRs move it too.
   - package-ecosystem: npm
     directory: /web
     schedule:
