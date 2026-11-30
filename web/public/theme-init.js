@@ -4,4 +4,4 @@
 try {
   var t = localStorage.getItem('ixp-compare-theme')
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
-} catch (e) {}
+} catch {}
