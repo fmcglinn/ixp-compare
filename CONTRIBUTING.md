@@ -12,9 +12,11 @@ or a secret.
 
 | Path | What |
 |---|---|
-| `sync/sync.sh` | Incremental PeeringDB sync, then export |
+| `sync/sync.sh` | Incremental PeeringDB sync, public-data check, then export |
+| `sync/pdb_sync.py` | The PeeringDB download: anonymous, and fails when the download fails |
+| `sync/check_public.py` | Fails if the SQLite holds data PeeringDB shows only to logged-in users |
 | `sync/export.py` | SQLite (django_peeringdb schema) → `web/public/data/*.json` |
-| `sync/tests/` | Exporter tests (pytest) |
+| `sync/tests/` | Tests for the three scripts above (pytest) |
 | `sync/pyproject.toml`, `sync/uv.lock` | Python environment, every package pinned |
 | `web/` | Vite + React + TypeScript app; the data contract is `web/src/data/types.ts` |
 | `web/public/_headers` | Response headers for the deployed site, including the Content-Security-Policy |

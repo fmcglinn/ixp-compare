@@ -48,9 +48,10 @@ make serve    # the built site as deployed, with its response headers
 
 `make help` lists every target.
 
-You don't need a PeeringDB API key. With `PEERINGDB_API_KEY=...` in `.env` (gitignored) you get
-higher rate limits, but the sync also stores contacts that PeeringDB shows only to logged-in
-users. **Never publish a `data/peeringdb.sqlite3` built with a key.**
+The sync is anonymous. It needs no PeeringDB account or API key, and it ignores one if it finds
+it, because a key makes PeeringDB also return contacts and member-list URLs that it shows only to
+logged-in users. `make sync` checks that `data/peeringdb.sqlite3` holds public data only before
+it exports.
 
 ## Contributing
 
