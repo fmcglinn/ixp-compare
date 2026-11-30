@@ -54,20 +54,9 @@ users. **Never publish a `data/peeringdb.sqlite3` built with a key.**
 
 ## Self-hosting
 
-The build is static files in `web/dist`, so any static host can serve them. This repo deploys to
-Cloudflare Workers static assets (`wrangler.jsonc`, no Worker script) through
-`.github/workflows/sync-deploy.yml`, once a day:
-
-- The `build` job syncs PeeringDB without a key, runs the tests and builds. It holds no secrets.
-- The `deploy` job publishes the build. It is the only job that sees the secrets, which are
-  `CLOUDFLARE_API_TOKEN` (**Workers Scripts: Edit**) and `CLOUDFLARE_ACCOUNT_ID`, both in the
-  `production` environment.
-
-The PeeringDB SQLite is cached between runs. Pull request workflows can read that cache, so it
-must only hold public data. The workflow checks this before it saves the cache.
-
-To deploy by hand, put `CLOUDFLARE_ACCOUNT_ID` in `.env` and run
-`npm --prefix web run build && npx --prefix web wrangler deploy`.
+`make build` writes a static site to `web/dist`, which any static host can serve. This repo
+deploys it to Cloudflare Workers static assets each day through
+[`.github/workflows/sync-deploy.yml`](.github/workflows/sync-deploy.yml).
 
 ## Contributing
 
