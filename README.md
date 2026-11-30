@@ -52,12 +52,6 @@ You don't need a PeeringDB API key. With `PEERINGDB_API_KEY=...` in `.env` (giti
 higher rate limits, but the sync also stores contacts that PeeringDB shows only to logged-in
 users. **Never publish a `data/peeringdb.sqlite3` built with a key.**
 
-## Self-hosting
-
-`make build` writes a static site to `web/dist`, which any static host can serve. This repo
-deploys it to Cloudflare Workers static assets each day through
-[`.github/workflows/sync-deploy.yml`](.github/workflows/sync-deploy.yml).
-
 ## Contributing
 
 Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see
