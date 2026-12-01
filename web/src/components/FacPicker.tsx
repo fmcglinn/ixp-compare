@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { FacEntry } from '../data/types'
-import { facSlot, searchFacs } from '../lib/facPeers'
-import { countOf, pdbFacUrl } from '../lib/format'
+import { facMetroSuggestions, facSlot, searchFacs } from '../lib/facPeers'
+import { countOf, fmtInt, pdbFacUrl } from '../lib/format'
+import { reasonLabel } from '../lib/suggest'
 import { ExtLink, Stated } from './common'
 
 /** Search every PeeringDB facility and pick the ones to compare. Each gets a letter, in the order picked. */
@@ -15,6 +16,8 @@ export function FacPicker({
   onChange: (ids: number[]) => void
 }) {
   const [query, setQuery] = useState('')
+  const [showSuggest, setShowSuggest] = useState(false)
+  const suggestions = useMemo(() => facMetroSuggestions(facs, selected), [facs, selected])
   const byId = useMemo(() => new Map(facs.map((f) => [f.id, f])), [facs])
   const results = useMemo(
     () => searchFacs(facs, query).filter((f) => !selected.includes(f.id)),
@@ -86,6 +89,38 @@ export function FacPicker({
             )
           })}
         </ul>
+      )}
+
+      {selected.length > 0 && suggestions.length > 0 && (
+        <div className="suggestions">
+          <button
+            type="button"
+            className="btn-link small"
+            aria-expanded={showSuggest}
+            onClick={() => setShowSuggest(!showSuggest)}
+          >
+            {showSuggest ? '▾' : '▸'} {fmtInt(suggestions.length)} more facilit{suggestions.length === 1 ? 'y' : 'ies'} in
+            the same metro
+          </button>{' '}
+          <span className="muted small">(exact city + country, or a shared PeeringDB campus)</span>
+          {showSuggest && (
+            <ul aria-label="Facility suggestions">
+              {suggestions.map((s) => (
+                <li key={s.fac.id}>
+                  <button
+                    type="button"
+                    className="suggestion"
+                    title={s.reasons.map(reasonLabel).join(' · ')}
+                    onClick={() => onChange([...selected, s.fac.id])}
+                  >
+                    + {s.fac.name} <span className="num muted">{fmtInt(s.fac.asns.length)}</span>
+                  </button>
+                  <span className="sr-only"> ({s.reasons.map(reasonLabel).join(' · ')})</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   )

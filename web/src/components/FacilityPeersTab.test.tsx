@@ -177,6 +177,19 @@ describe('FacilityPeersTab', () => {
     expect(onChange).toHaveBeenCalledWith([1, 2, 4])
   })
 
+  test('suggests other facilities in the same metro and adds one when chosen', () => {
+    const onChange = show([1])
+    // Beta Tower and Delta Yard share Alpha DC's exact city and country; Gamma Hall has none
+    fireEvent.click(screen.getByRole('button', { name: /2 more facilities in the same metro/ }))
+    const list = screen.getByRole('list', { name: 'Facility suggestions' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^\+ Beta Tower.*\(same city: Metro, XX\)$/),
+      expect.stringMatching(/^\+ Delta Yard.*\(same city: Metro, XX\)$/),
+    ])
+    fireEvent.click(within(list).getByRole('button', { name: /Delta Yard/ }))
+    expect(onChange).toHaveBeenCalledWith([1, 4])
+  })
+
   test('chips carry the letters in the order picked, and are removable', () => {
     const onChange = show([4, 1, 2])
     const chips = screen.getByRole('list', { name: 'Selected facilities' })

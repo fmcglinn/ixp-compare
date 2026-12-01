@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { facOverlap, facSlot, ixGaps, searchFacs } from './facPeers'
+import { facMetroSuggestions, facOverlap, facSlot, ixGaps, searchFacs } from './facPeers'
 import { makeFac, makeIx, port } from './testFixtures'
 
 // Facility 1: AS1, AS2, AS3, AS4      Facility 2: AS3, AS4, AS5      Facility 3: AS4, AS6
@@ -115,5 +115,39 @@ describe('searchFacs', () => {
 
   test('a null field never matches', () => {
     expect(ids('null')).toEqual([])
+  })
+})
+
+describe('facMetroSuggestions', () => {
+  const facs = [
+    makeFac(1, [1, 2], { name: 'Base', city: 'Makati', country: 'PH', campus_id: 7 }),
+    makeFac(2, [1], { name: 'Same city', city: 'Makati', country: 'PH' }),
+    makeFac(3, [1, 2, 3], { name: 'Same campus', city: 'Taguig', country: 'PH', campus_id: 7 }),
+    makeFac(4, [1, 2], { name: 'City and campus', city: 'Makati', country: 'PH', campus_id: 7 }),
+    makeFac(5, [1, 2, 3, 4], { name: 'Near miss', city: 'Makati City', country: 'PH' }),
+    makeFac(6, [1], { name: 'Lower case', city: 'makati', country: 'PH' }),
+    makeFac(7, [1], { name: 'Other country', city: 'Makati', country: 'XX' }),
+    makeFac(8, [1], { name: 'No city', city: null, country: 'PH' }),
+  ]
+  const ids = (sel: number[]) => facMetroSuggestions(facs, sel).map((s) => s.fac.id)
+
+  test('exact city + country or shared campus only, most networks first', () => {
+    expect(ids([1])).toEqual([3, 4, 2])
+  })
+
+  test('labels which rule matched', () => {
+    const byId = new Map(facMetroSuggestions(facs, [1]).map((s) => [s.fac.id, s.reasons]))
+    expect(byId.get(2)).toEqual([{ rule: 'same-city', city: 'Makati', country: 'PH' }])
+    expect(byId.get(3)).toEqual([{ rule: 'shared-campus', campusIds: [7] }])
+    expect(byId.get(4)).toHaveLength(2)
+  })
+
+  test('picked facilities are left out; none picked suggests nothing', () => {
+    expect(ids([1, 3])).toEqual([4, 2])
+    expect(ids([])).toEqual([])
+  })
+
+  test('a null city or campus never matches another null', () => {
+    expect(ids([8])).toEqual([])
   })
 })

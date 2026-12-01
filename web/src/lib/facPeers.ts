@@ -4,6 +4,7 @@
 import type { FacEntry, IxDetail } from '../data/types'
 import { distinctAsns, pctOf } from './metrics'
 import { groupIntersections, type Intersection } from './overlap'
+import type { SuggestionReason } from './suggest'
 
 export interface FacOverlap {
   /** Distinct ASNs across the facilities, ascending. */
@@ -87,6 +88,36 @@ export function facSlot(i: number): string {
   let out = ''
   for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out
   return out
+}
+
+export interface FacSuggestion {
+  fac: FacEntry
+  reasons: SuggestionReason[]
+}
+
+/**
+ * Other facilities in the same metro as the picked ones, by the same two rules as the IX picker,
+ * both stated by PeeringDB itself: exact city AND country equality (both non-null), or the same
+ * campus id. No fuzzy, substring or case-folded matching. Most networks first, then by name.
+ */
+export function facMetroSuggestions(facs: FacEntry[], selectedIds: number[]): FacSuggestion[] {
+  const selectedSet = new Set(selectedIds)
+  const selected = facs.filter((f) => selectedSet.has(f.id))
+  const out: FacSuggestion[] = []
+  for (const cand of facs) {
+    if (selectedSet.has(cand.id)) continue
+    const cities = new Map<string, SuggestionReason>()
+    const campuses = new Set<number>()
+    for (const sel of selected) {
+      if (sel.city !== null && sel.country !== null && cand.city === sel.city && cand.country === sel.country)
+        cities.set(`${sel.city}\u0000${sel.country}`, { rule: 'same-city', city: sel.city, country: sel.country })
+      if (sel.campus_id !== null && cand.campus_id === sel.campus_id) campuses.add(sel.campus_id)
+    }
+    const reasons: SuggestionReason[] = [...cities.values()]
+    if (campuses.size > 0) reasons.push({ rule: 'shared-campus', campusIds: [...campuses].sort((a, b) => a - b) })
+    if (reasons.length > 0) out.push({ fac: cand, reasons })
+  }
+  return out.sort((a, b) => b.fac.asns.length - a.fac.asns.length || a.fac.name.localeCompare(b.fac.name, 'en'))
 }
 
 /**
