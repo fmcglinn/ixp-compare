@@ -26,8 +26,14 @@ jobs:
         with:
           python-version-file: sync/.python-version
 
-      - name: Install uv (pinned in ci/requirements.txt)
-        run: pipx install "$(grep -E '^uv==' ci/requirements.txt)"
+      # pip refuses any file whose SHA-256 is not listed in ci/requirements.txt, and anything
+      # uv might come to depend on, because that would have no hash there. Wheels only, so
+      # nothing is built from source. The directory put on PATH holds uv and uvx, nothing else.
+      - name: Install uv (version and file hashes pinned in ci/requirements.txt)
+        run: |
+          python -m pip install --require-hashes --only-binary :all: \
+            --target "$RUNNER_TEMP/ci-tools" -r ci/requirements.txt
+          echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
 
       - name: Test exporter
         run: make test-sync
