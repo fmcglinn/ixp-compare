@@ -103,8 +103,8 @@ function buildColumns(
         id: `set-${set.key}`,
         header: () => (
           <span title={set.name}>
-            {set.label}
-            <span className="sr-only">: {set.name}</span>
+            <span aria-hidden="true">{set.label}</span>
+            <span className="sr-only">{set.name}</span>
           </span>
         ),
         sortDescFirst: true,
