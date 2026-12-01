@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseUrlState, serializeUrlState } from './urlState'
+import { MAX_IXS, parseUrlState, serializeUrlState } from './urlState'
 
 describe('parseUrlState', () => {
   test('parses ix list, asn and tab', () => {
@@ -25,6 +25,14 @@ describe('parseUrlState', () => {
 
   test('accepts percent-encoded commas and repeated ix params', () => {
     expect(parseUrlState('?ix=1%2C2&ix=3,1').ix).toEqual([1, 2, 3])
+  })
+
+  test('ix keeps the first MAX_IXS ids and drops the rest', () => {
+    const ids = Array.from({ length: MAX_IXS + 10 }, (_, i) => i + 1)
+    expect(parseUrlState(`?ix=${ids.join(',')}`).ix).toEqual(ids.slice(0, MAX_IXS))
+    // Invalid and repeated ids do not use up the allowance.
+    expect(parseUrlState(`?ix=x,1,1,${ids.join(',')}`).ix).toEqual(ids.slice(0, MAX_IXS))
+    expect(parseUrlState(`?ix=${ids.slice(0, MAX_IXS).join(',')}`).ix).toHaveLength(MAX_IXS)
   })
 
   test('fac keeps every valid id, deduped, in order', () => {

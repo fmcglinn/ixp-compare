@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 import { frankfurtIndex } from '../test/indexFixtures'
+import { MAX_IXS } from '../lib/urlState'
 import { IxPicker } from './IxPicker'
 
 describe('IxPicker suggestions', () => {
@@ -36,5 +37,31 @@ describe('IxPicker suggestions', () => {
     expect(within(results).getByText('120 members')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove DE-CIX Frankfurt' }))
     expect(onChange).toHaveBeenCalledWith([26])
+  })
+})
+
+describe('IxPicker selection limit', () => {
+  // Ids that are not in the index: the picker shows them as "IX <id>".
+  const others = (n: number) => Array.from({ length: n }, (_, i) => 5000 + i)
+
+  test('the last free place can still be filled', () => {
+    const onChange = vi.fn()
+    const selected = [31, ...others(MAX_IXS - 2)]
+    render(<IxPicker index={frankfurtIndex} selected={selected} onChange={onChange} />)
+    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Search IXs'), { target: { value: 'kley' } })
+    fireEvent.click(screen.getByRole('button', { name: /KleyReX/ }))
+    expect(onChange).toHaveBeenCalledWith([...selected, 123])
+  })
+
+  test('at the limit nothing can be added, and the picker says why', () => {
+    const onChange = vi.fn()
+    render(<IxPicker index={frankfurtIndex} selected={[31, ...others(MAX_IXS - 1)]} onChange={onChange} />)
+    expect(screen.getByRole('status')).toHaveTextContent(`${MAX_IXS} IXs selected`)
+    expect(screen.getByLabelText('Search IXs')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /in the same metro/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove DE-CIX Frankfurt' }))
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange.mock.calls[0][0]).toHaveLength(MAX_IXS - 1)
   })
 })

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { IxIndexEntry } from '../data/types'
 import { fmtInt } from '../lib/format'
 import { metroSuggestions, reasonLabel, searchIndex } from '../lib/suggest'
+import { MAX_IXS } from '../lib/urlState'
 import { NotStated } from './common'
 import { IxSwatch } from './ixOrder'
 
@@ -30,9 +31,10 @@ export function IxPicker({
     [index, query, selected],
   )
   const suggestions = useMemo(() => metroSuggestions(index, selected), [index, selected])
+  const full = selected.length >= MAX_IXS
 
   const add = (id: number) => {
-    if (!selected.includes(id)) onChange([...selected, id])
+    if (!full && !selected.includes(id)) onChange([...selected, id])
   }
   const remove = (id: number) => onChange(selected.filter((x) => x !== id))
 
@@ -44,6 +46,7 @@ export function IxPicker({
           className="input picker-search"
           placeholder="Search IX by name, city or country…"
           aria-label="Search IXs"
+          disabled={full}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -60,7 +63,13 @@ export function IxPicker({
         )}
       </div>
 
-      {query.trim() !== '' && (
+      {full && (
+        <p className="muted small" role="status">
+          {MAX_IXS} IXs selected, the most that can be compared at once. Remove one to add another.
+        </p>
+      )}
+
+      {!full && query.trim() !== '' && (
         <ul className="results" aria-label="Search results">
           {results.length === 0 && <li className="muted">No IX matches “{query.trim()}”.</li>}
           {results.map((e) => (
@@ -105,7 +114,7 @@ export function IxPicker({
         </ul>
       )}
 
-      {selected.length > 0 && suggestions.length > 0 && (
+      {!full && selected.length > 0 && suggestions.length > 0 && (
         <div className="suggestions">
           <button
             type="button"
