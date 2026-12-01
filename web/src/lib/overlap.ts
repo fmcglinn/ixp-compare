@@ -190,3 +190,8 @@ export interface PresenceFilter {
 }
 
 export const NO_PRESENCE_FILTER: PresenceFilter = { at: new Set(), notAt: new Set() }
+
+/** The filter key of a selected IX. */
+export const ixFilterKey = (ixId: number) => `ix-${ixId}`
+/** The filter key of an extra ASN set, from the set's own key. */
+export const setFilterKey = (setKey: string) => `set-${setKey}`

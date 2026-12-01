@@ -23,7 +23,7 @@ import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import type { IxPresence, PresenceRow } from '../lib/overlap'
 import { AsnLink, CsvButton, IxHead, NotStated, ScrollBox, SectionHead } from './common'
 import { useIxOrdinal } from '../lib/ixOrderContext'
-import { NO_PRESENCE_FILTER, type PresenceFilter } from '../lib/overlap'
+import { ixFilterKey, NO_PRESENCE_FILTER, setFilterKey, type PresenceFilter } from '../lib/overlap'
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -329,6 +329,8 @@ export function PresenceTable({
   title,
   csvKind = 'presence',
   filterLabel = 'Filter by IX',
+  filter: givenFilter,
+  onFilterChange,
 }: {
   ixs: IxDetail[]
   rows: PresenceRow[]
@@ -339,8 +341,13 @@ export function PresenceTable({
   title?: ReactNode
   csvKind?: string
   filterLabel?: string
+  /** Give both to set the presence filter from outside the table; otherwise it keeps its own. */
+  filter?: PresenceFilter
+  onFilterChange?: (f: PresenceFilter) => void
 }) {
-  const [sel, onSelChange] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
+  const [ownSel, setOwnSel] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
+  const sel = givenFilter ?? ownSel
+  const onSelChange = onFilterChange ?? setOwnSel
   const [text, setText] = useState('')
   const { at: atSel, notAt: notAtSel } = sel
   const [sorting, setSorting] = useState<SortingState>([])
@@ -348,8 +355,8 @@ export function PresenceTable({
 
   const targets = useMemo<Target[]>(
     () => [
-      ...sets.map((s): Target => ({ key: `set-${s.key}`, name: s.name, kind: 'set', has: (r) => s.asns.has(r.asn) })),
-      ...ixs.map((ix): Target => ({ key: `ix-${ix.id}`, name: ix.name, kind: 'ix', has: (r) => !!r.perIx.get(ix.id) })),
+      ...sets.map((s): Target => ({ key: setFilterKey(s.key), name: s.name, kind: 'set', has: (r) => s.asns.has(r.asn) })),
+      ...ixs.map((ix): Target => ({ key: ixFilterKey(ix.id), name: ix.name, kind: 'ix', has: (r) => !!r.perIx.get(ix.id) })),
     ],
     [sets, ixs],
   )
