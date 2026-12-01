@@ -1,6 +1,7 @@
 """Exporter tests against a tiny hand-built SQLite holding the django_peeringdb columns we read."""
 
 import json
+import shutil
 import sqlite3
 import sys
 from pathlib import Path
@@ -184,3 +185,13 @@ def test_write_round_trip(tmp_path, data):
     assert json.loads((out / "ix" / "1.json").read_text())["name"] == "IX-A"
     assert json.loads((out / "facs.json").read_text())[0]["asns"] == [64496, 64497]
     assert sorted(p.name for p in out.iterdir()) == ["facs.json", "index.json", "ix", "meta.json", "nets.json"]
+
+
+def test_reads_the_database_named_even_when_its_name_has_uri_characters(db, tmp_path):
+    # ? and # mean something in a SQLite file: address, so the path has to be encoded.
+    odd = tmp_path / "other" / "pdb 100%?x#y.sqlite3"
+    odd.parent.mkdir()
+    shutil.move(db, odd)
+    out = tmp_path / "out"
+    assert export.main(["--db", str(odd), "--out", str(out)]) == 0
+    assert json.loads((out / "ix" / "1.json").read_text())["name"] == "IX-A"

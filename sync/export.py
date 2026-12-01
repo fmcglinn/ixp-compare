@@ -275,7 +275,9 @@ def main(argv=None) -> int:
     if not a.db.exists():
         print(f"database not found: {a.db}", file=sys.stderr)
         return 1
-    conn = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
+    # as_uri() percent-encodes the path. Written in as it is, a ? or # in it would be read as the
+    # start of the options or the end of the path: another file would be opened, not read-only.
+    conn = sqlite3.connect(f"{a.db.resolve().as_uri()}?mode=ro", uri=True)
     try:
         data = build(conn)
     finally:

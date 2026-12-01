@@ -1,5 +1,6 @@
 """check_public tests against a tiny hand-built SQLite holding the two tables the check reads."""
 
+import shutil
 import sqlite3
 import sys
 from pathlib import Path
@@ -83,3 +84,12 @@ def test_missing_visibility_column_fails(db, capsys):
 
 def test_missing_database_fails(tmp_path):
     assert check_public.main(["--db", str(tmp_path / "absent.sqlite3")]) == 1
+
+
+def test_checks_the_file_named_even_when_its_name_has_uri_characters(db, tmp_path):
+    # In a SQLite file: address, ? starts the options and # ends the path. Written in unencoded,
+    # this name would open the clean pdb.sqlite3 beside it and pass.
+    odd = tmp_path / "pdb.sqlite3?x#y"
+    shutil.copy(db, odd)
+    assert run(odd, "INSERT INTO peeringdb_network_contact VALUES (3,'ok','Users','x@example.net')") == 1
+    assert run(db) == 0

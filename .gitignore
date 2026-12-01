@@ -6,6 +6,8 @@ __pycache__/
 node_modules/
 web/dist/
 web/public/data/
+# export.py builds here and renames it to data/ when done; a failed run leaves it behind.
+web/public/data.tmp/
 .wrangler/
 .DS_Store
 .idea/
