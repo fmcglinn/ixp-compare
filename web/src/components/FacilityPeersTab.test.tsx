@@ -109,7 +109,29 @@ describe('FacilityPeersTab', () => {
     show([1, 2])
     const row = screen.getByRole('link', { name: 'AS65002' }).closest('tr')!
     // ASN, name, in Alpha DC, in Beta Tower, on IXs, IX1, IX2
-    expect(cells(row)).toEqual(['AS65002', 'Net Two', 'Yes', 'No', '0/2', '—', '—'])
+    expect(cells(row)).toEqual(['AS65002', 'Net Two', 'Yes', 'No', '0/2', 'Not a member', 'Not a member'])
+  })
+
+  test('IX columns show membership only; the name opens the ports at each IX', () => {
+    show([1, 2], [ix1, makeIx(2, [port(65004), port(65001, { speed: 100000, rs: true, v6: '2001:db8::1' }), port(65001)])])
+    const row = screen.getByRole('link', { name: 'AS65001' }).closest('tr')!
+    expect(cells(row).slice(-2)).toEqual(['Member', 'Member'])
+    expect(within(row as HTMLElement).queryByText(/Gbps/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Net One' }))
+    const panel = screen.getByRole('dialog', { name: 'Net One: IX ports' })
+    const line = (ix: string) =>
+      within(within(panel).getByRole('rowheader', { name: new RegExp(ix) }).closest('tr')!).getAllByRole('cell').map((c) => c.textContent)
+    expect(line('IX1')).toEqual(['1', '10 Gbps', 'No', 'No'])
+    expect(line('IX2')).toEqual(['2', '110 Gbps', 'Yes', 'Yes'])
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Net Two' }))
+    const two = screen.getByRole('dialog', { name: 'Net Two: IX ports' })
+    expect(within(two).getAllByText('Not a member')).toHaveLength(2)
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   test('the network table heads its facility columns with their names, and has no type or policy', () => {

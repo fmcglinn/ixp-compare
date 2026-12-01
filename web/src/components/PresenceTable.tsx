@@ -19,9 +19,11 @@ import {
 import type { IxDetail, NetsFile } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { fmtInt, fmtSpeed } from '../lib/format'
+import { ixColor } from '../lib/ixColor'
 import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import type { IxPresence, PresenceRow } from '../lib/overlap'
 import { AsnLink, CsvButton, IxHead, NotStated, ScrollBox, SectionHead } from './common'
+import { PeerDetail } from './PeerDetail'
 import { useIxOrdinal } from '../lib/ixOrderContext'
 import { ixFilterKey, NO_PRESENCE_FILTER, setFilterKey, type PresenceFilter } from '../lib/overlap'
 
@@ -72,6 +74,12 @@ function presenceText(p: IxPresence): string {
 }
 
 /**
+ * How an IX column shows a network: its ports and their speed in the cell, or a member dot with
+ * the port details in a panel opened from the network's name.
+ */
+export type IxCellMode = 'ports' | 'dot'
+
+/**
  * `showPresent`: the "Present" column is shown only when its value can vary between rows.
  * `netDetails`: the Type and Policy columns.
  */
@@ -81,6 +89,7 @@ function buildColumns(
   showPresent: boolean,
   sets: AsnSet[],
   netDetails: boolean,
+  ixCells: IxCellMode,
 ): ColumnDef<typeof features, PresenceData, any>[] {
   const present = helper.accessor('presentCount', {
     // Next to set columns, "Present" alone would not say it counts IXs.
@@ -99,7 +108,15 @@ function buildColumns(
       id: 'name',
       header: 'Name',
       sortFn: 'text',
-      cell: (c) => (c.row.original.name === null ? <span className="muted">Loading…</span> : c.getValue()),
+      cell: (c) => {
+        const r = c.row.original
+        if (r.name === null) return <span className="muted">Loading…</span>
+        return ixCells === 'dot' ? (
+          <PeerDetail asn={r.asn} name={r.name} ixs={ixs} ords={ords} perIx={r.perIx} />
+        ) : (
+          r.name
+        )
+      },
       meta: { pin: 'pin-name' },
     }),
     ...sets.map((set) =>
@@ -139,7 +156,28 @@ function buildColumns(
       : []),
     ...(showPresent ? [present] : []),
     ...ixs.map((ix, i) =>
-      helper.accessor((r) => r.perIx.get(ix.id)?.totalSpeed, {
+      ixCells === 'dot'
+        ? helper.accessor((r) => (r.perIx.get(ix.id) ? 1 : 0), {
+            id: `ix-${ix.id}`,
+            header: () => (
+              <IxHead name={ix.name} ordinal={ords[i]}>
+                {ix.name}
+              </IxHead>
+            ),
+            sortDescFirst: true,
+            cell: (c) => (
+              <>
+                {c.getValue() ? (
+                  <span className="ix-dot" style={{ background: ixColor(ords[i]) }} />
+                ) : (
+                  <span className="ix-dot empty" />
+                )}
+                <span className="sr-only">{c.getValue() ? 'Member' : 'Not a member'}</span>
+              </>
+            ),
+            meta: { dot: true },
+          })
+        : helper.accessor((r) => r.perIx.get(ix.id)?.totalSpeed, {
         id: `ix-${ix.id}`,
         header: () => (
           <IxHead name={ix.name} ordinal={ords[i]}>
@@ -340,6 +378,7 @@ export function PresenceTable({
   filter: givenFilter,
   onFilterChange,
   netDetails = true,
+  ixCells = 'ports',
 }: {
   ixs: IxDetail[]
   rows: PresenceRow[]
@@ -355,6 +394,7 @@ export function PresenceTable({
   onFilterChange?: (f: PresenceFilter) => void
   /** Show each network's stated type and policy, in the table and the CSV. */
   netDetails?: boolean
+  ixCells?: IxCellMode
 }) {
   const [ownSel, setOwnSel] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
   const sel = givenFilter ?? ownSel
@@ -385,8 +425,8 @@ export function PresenceTable({
   const ordOf = useIxOrdinal(ixs)
   const ordKey = ixs.map((ix) => ordOf(ix.id)).join(',')
   const columns = useMemo(
-    () => buildColumns(ixs, ordKey ? ordKey.split(',').map(Number) : [], showPresent, sets, netDetails),
-    [ixs, ordKey, showPresent, sets, netDetails],
+    () => buildColumns(ixs, ordKey ? ordKey.split(',').map(Number) : [], showPresent, sets, netDetails, ixCells),
+    [ixs, ordKey, showPresent, sets, netDetails, ixCells],
   )
   // Whenever the filter changes (menu or Clear): back to page 1, and drop a
   // "Present" sort once that column is hidden. Adjusted during render, not in an effect.
@@ -482,7 +522,10 @@ export function PresenceTable({
       </div>
       {targets.length > 1 && <PresenceSummary targets={targets} filter={filter} onClear={clearPresence} />}
       <p className="note">
-        {ixs.length > 0 && 'Per-IX cells: number of ports × their combined speed. '}
+        {ixs.length > 0 &&
+          (ixCells === 'dot'
+            ? "Select a network's name for its ports at each IX. "
+            : 'Per-IX cells: number of ports × their combined speed. ')}
         {netDetails && 'Type and policy are as each network states in PeeringDB.'}
       </p>
       <ScrollBox>

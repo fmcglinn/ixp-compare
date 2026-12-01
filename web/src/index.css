@@ -527,6 +527,45 @@ th.num {
   border-radius: 8px;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
 }
+/* A network's IX ports, opened from its name. Placed against the window, above the sticky headers. */
+.popover.peer-detail {
+  position: fixed;
+  z-index: 30;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 8px));
+}
+.peer-detail-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.peer-detail .note {
+  margin: 6px 0 0;
+}
+.peer-detail .presence-grid th[scope='row'] {
+  max-width: 220px;
+}
+/* The network's name as a button: reads as the name, with a dotted underline as its cue. */
+.peer-name {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted var(--muted);
+  text-underline-offset: 3px;
+}
+.peer-name:hover,
+.peer-name[aria-expanded='true'] {
+  color: var(--accent);
+}
 .presence-grid {
   border-collapse: collapse;
   width: 100%;
