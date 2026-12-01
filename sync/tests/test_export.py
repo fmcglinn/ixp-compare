@@ -27,6 +27,8 @@ CREATE TABLE peeringdb_network (id INTEGER PRIMARY KEY, status TEXT, updated TEX
   info_types TEXT, policy_general TEXT, info_scope TEXT, info_traffic TEXT);
 CREATE TABLE peeringdb_network_ixlan (id INTEGER PRIMARY KEY, status TEXT, updated TEXT, asn INT,
   ixlan_id INT, speed INT, ipaddr4 TEXT, ipaddr6 TEXT, is_rs_peer INT, operational INT);
+CREATE TABLE peeringdb_network_facility (id INTEGER PRIMARY KEY, status TEXT, updated TEXT,
+  net_id INT, fac_id INT);
 """
 
 
@@ -66,6 +68,14 @@ def db(tmp_path):
         (1, "ok", "2026-03-01", 64496, "Net One", "NSP,Cable/DSL/ISP", "Open", "Global", "1-5Tbps"),
         (2, "ok", "2026-03-01", 64497, "Net Two", "", "", None, None),
         (3, "ok", "2026-03-01", 64498, "Net Lonely", "Content", "Selective", "", ""),
+        (4, "deleted", "2026-03-01", 64499, "Net Gone", "", "", "", ""),
+    ])
+    c.executemany("INSERT INTO peeringdb_network_facility VALUES (?,?,?,?,?)", [
+        (1, "ok", "2026-05-01", 2, 100),       # inserted before the lower ASN: output must sort
+        (2, "ok", "2026-05-01", 1, 100),
+        (3, "deleted", "2026-05-01", 3, 100),  # deleted row
+        (4, "ok", "2026-05-01", 1, 102),       # deleted facility
+        (5, "ok", "2026-05-01", 4, 100),       # deleted network
     ])
     c.executemany("INSERT INTO peeringdb_network_ixlan VALUES (?,?,?,?,?,?,?,?,?,?)", [
         (1, "ok", "2026-04-01", 64496, 10, 100000, "192.0.2.1", "2001:db8::1", 1, 1),
@@ -147,6 +157,16 @@ def test_facilities_sorted_deleted_dropped_campus_named(data):
     assert [f["id"] for f in data["details"][2]["facilities"]] == [100]
 
 
+def test_facs_list_live_networks_by_asn(data):
+    facs = {f["id"]: f for f in data["facs"]}
+    assert sorted(facs) == [100, 101]  # the deleted facility is dropped
+    assert facs[100]["asns"] == [64496, 64497]
+    assert facs[100]["campus"] == "Campus Seven" and facs[100]["org"] == "Org One"
+    # a facility no network lists is still exported
+    assert facs[101]["asns"] == []
+    assert data["meta"]["counts"]["netfac"] == 2
+
+
 def test_prefixes_and_ixlan(data):
     d = data["details"][1]
     assert [p["prefix"] for p in d["prefixes"]] == ["192.0.2.0/24", "2001:db8::/64"]
@@ -162,4 +182,5 @@ def test_write_round_trip(tmp_path, data):
     out = tmp_path / "out"
     export.write(out, data)
     assert json.loads((out / "ix" / "1.json").read_text())["name"] == "IX-A"
-    assert sorted(p.name for p in out.iterdir()) == ["index.json", "ix", "meta.json", "nets.json"]
+    assert json.loads((out / "facs.json").read_text())[0]["asns"] == [64496, 64497]
+    assert sorted(p.name for p in out.iterdir()) == ["facs.json", "index.json", "ix", "meta.json", "nets.json"]

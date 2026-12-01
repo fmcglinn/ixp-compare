@@ -5,6 +5,7 @@ Output (see web/src/data/types.ts for the contract):
   <out>/index.json       IX list for search and the picker
   <out>/nets.json        per-ASN network info and the IXs it is on
   <out>/ix/<id>.json     per-IX detail, members, prefixes and facilities
+  <out>/facs.json        every facility and the ASNs of the networks that list it
   <out>/meta.json        export time and data freshness
 
 Rules: values are copied from PeeringDB as-is. Empty strings become null.
@@ -84,6 +85,18 @@ def build(conn: sqlite3.Connection) -> dict:
         r["id"]: r
         for r in q(f"SELECT * FROM peeringdb_facility WHERE status IN ({ph(len(LIVE))})", LIVE)
     }
+
+    def fac_entry(f) -> dict:
+        return {
+            "id": f["id"],
+            "name": s(f["name"]),
+            "city": s(f["city"]),
+            "country": s(f["country"]),
+            "campus_id": f["campus_id"],
+            "campus": campuses.get(f["campus_id"]) if f["campus_id"] else None,
+            "org": orgs.get(f["org_id"]),
+        }
+
     ix_facs: dict[int, list] = defaultdict(list)
     for r in q(
         f"SELECT ix_id, fac_id FROM peeringdb_ix_facility WHERE status IN ({ph(len(LIVE))})", LIVE
@@ -91,17 +104,7 @@ def build(conn: sqlite3.Connection) -> dict:
         f = facs.get(r["fac_id"])
         if f is None or r["ix_id"] not in ixs:
             continue
-        ix_facs[r["ix_id"]].append(
-            {
-                "id": f["id"],
-                "name": s(f["name"]),
-                "city": s(f["city"]),
-                "country": s(f["country"]),
-                "campus_id": f["campus_id"],
-                "campus": campuses.get(f["campus_id"]) if f["campus_id"] else None,
-                "org": orgs.get(f["org_id"]),
-            }
-        )
+        ix_facs[r["ix_id"]].append(fac_entry(f))
 
     nets = {
         r["asn"]: r
@@ -132,6 +135,25 @@ def build(conn: sqlite3.Connection) -> dict:
             }
         )
         net_ixs[r["asn"]].add(ix_id)
+
+    # netfac has no asn column: the network is named by its PeeringDB id.
+    net_asn = {n["id"]: asn for asn, n in nets.items()}
+    fac_asns: dict[int, set] = defaultdict(set)
+    netfac_count = 0
+    for r in q(
+        f"SELECT net_id, fac_id FROM peeringdb_network_facility WHERE status IN ({ph(len(LIVE))})",
+        LIVE,
+    ):
+        asn = net_asn.get(r["net_id"])
+        if asn is None or r["fac_id"] not in facs:
+            continue
+        netfac_count += 1
+        fac_asns[r["fac_id"]].add(asn)
+
+    # Every live facility, including one no network lists, so a search for it finds it.
+    facs_out = [
+        {**fac_entry(f), "asns": sorted(fac_asns.get(fac_id, ()))} for fac_id, f in sorted(facs.items())
+    ]
 
     def types_of(n) -> list[str]:
         raw = s(n["info_types"])
@@ -207,6 +229,7 @@ def build(conn: sqlite3.Connection) -> dict:
         "SELECT max(u) FROM (SELECT max(updated) u FROM peeringdb_ix "
         "UNION ALL SELECT max(updated) FROM peeringdb_network "
         "UNION ALL SELECT max(updated) FROM peeringdb_network_ixlan "
+        "UNION ALL SELECT max(updated) FROM peeringdb_network_facility "
         "UNION ALL SELECT max(updated) FROM peeringdb_facility)"
     ).fetchone()[0]
 
@@ -218,9 +241,10 @@ def build(conn: sqlite3.Connection) -> dict:
             "net": len(nets),
             "netixlan": netixlan_count,
             "fac": len(facs),
+            "netfac": netfac_count,
         },
     }
-    return {"index": index, "nets": nets_out, "details": details, "meta": meta}
+    return {"index": index, "nets": nets_out, "facs": facs_out, "details": details, "meta": meta}
 
 
 def dump(path: Path, obj) -> None:
@@ -234,6 +258,7 @@ def write(out: Path, data: dict) -> None:
     (tmp / "ix").mkdir(parents=True)
     dump(tmp / "index.json", data["index"])
     dump(tmp / "nets.json", data["nets"])
+    dump(tmp / "facs.json", data["facs"])
     dump(tmp / "meta.json", data["meta"])
     for ix_id, d in data["details"].items():
         dump(tmp / "ix" / f"{ix_id}.json", d)
@@ -257,7 +282,10 @@ def main(argv=None) -> int:
         conn.close()
     write(a.out, data)
     m = data["meta"]["counts"]
-    print(f"exported {m['ix']} ix, {m['net']} net, {m['netixlan']} netixlan, {m['fac']} fac -> {a.out}")
+    print(
+        f"exported {m['ix']} ix, {m['net']} net, {m['netixlan']} netixlan, {m['fac']} fac, "
+        f"{m['netfac']} netfac -> {a.out}"
+    )
     return 0
 
 
