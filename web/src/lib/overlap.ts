@@ -99,18 +99,32 @@ function presenceByAsn(ix: IxDetail): Map<number, IxPresence> {
   return out
 }
 
-export function presenceRows(ixs: IxDetail[]): PresenceRow[] {
-  const unique = uniqueIxs(ixs)
-  const perIx = unique.map((ix) => [ix.id, presenceByAsn(ix)] as const)
-  const union = new Set<number>()
-  for (const [, byAsn] of perIx) for (const asn of byAsn.keys()) union.add(asn)
-  const rows = [...union].map((asn): PresenceRow => {
+type PresenceIndex = (readonly [number, Map<number, IxPresence>])[]
+
+function rowsFor(asns: Iterable<number>, perIx: PresenceIndex): PresenceRow[] {
+  const rows = [...new Set(asns)].map((asn): PresenceRow => {
     const cells = new Map(perIx.map(([id, byAsn]) => [id, byAsn.get(asn) ?? null]))
     let presentCount = 0
     for (const c of cells.values()) if (c) presentCount++
     return { asn, perIx: cells, presentCount }
   })
   return rows.sort((a, b) => b.presentCount - a.presentCount || a.asn - b.asn)
+}
+
+const presenceIndex = (ixs: IxDetail[]): PresenceIndex =>
+  uniqueIxs(ixs).map((ix) => [ix.id, presenceByAsn(ix)] as const)
+
+/** One row per member of any of the IXs. */
+export function presenceRows(ixs: IxDetail[]): PresenceRow[] {
+  const perIx = presenceIndex(ixs)
+  const union = new Set<number>()
+  for (const [, byAsn] of perIx) for (const asn of byAsn.keys()) union.add(asn)
+  return rowsFor(union, perIx)
+}
+
+/** One row per given ASN, whether or not it is a member of any of the IXs. */
+export function presenceRowsFor(asns: Iterable<number>, ixs: IxDetail[]): PresenceRow[] {
+  return rowsFor(asns, presenceIndex(ixs))
 }
 
 export function computeOverlap(ixs: IxDetail[]): OverlapResult {

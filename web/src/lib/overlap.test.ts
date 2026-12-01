@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { atAll, computeOverlap, intersections, onlyAt, pairwise, presenceRows } from './overlap'
+import { atAll, computeOverlap, intersections, onlyAt, pairwise, presenceRows, presenceRowsFor } from './overlap'
 import { makeIx, port } from './testFixtures'
 
 // IX 10: AS1 (two ports), AS2, AS3
@@ -129,5 +129,25 @@ describe('intersections', () => {
 
   test('a single IX gives one intersection with all its members', () => {
     expect(intersections(presenceRows([A]), [1])).toEqual([{ ixIds: [1], count: 4 }])
+  })
+})
+
+describe('presenceRowsFor', () => {
+  test('one row per given ASN, including ones on none of the IXs', () => {
+    const rows = presenceRowsFor([7, 2, 1, 7], [ixA, ixB])
+    // most IXs first, then by ASN; AS7 is on neither IX and still gets a row
+    expect(rows.map((r) => [r.asn, r.presentCount])).toEqual([[1, 2], [2, 2], [7, 0]])
+    expect(rows[0].perIx.get(10)).toEqual({ ports: 2, totalSpeed: 110000, rs: true, v6: true })
+    expect([...rows[2].perIx.values()]).toEqual([null, null])
+  })
+
+  test('IX members that were not asked for get no row', () => {
+    expect(presenceRowsFor([1], [ixA, ixB, ixC]).map((r) => r.asn)).toEqual([1])
+  })
+
+  test('no IXs: rows with no IX cells', () => {
+    const rows = presenceRowsFor([3, 1], [])
+    expect(rows.map((r) => r.asn)).toEqual([1, 3])
+    expect(rows[0].perIx.size).toBe(0)
   })
 })

@@ -49,6 +49,15 @@ export interface IxFacility {
   org: string | null
 }
 
+/** One facility in facs.json, with the networks that list it (PeeringDB netfac). */
+export interface FacEntry extends IxFacility {
+  /** Distinct ASNs of the networks with a netfac at this facility, ascending. May be empty. */
+  asns: number[]
+}
+
+/** Every live PeeringDB facility, ordered by id. */
+export type FacsFile = FacEntry[]
+
 /** One PeeringDB netixlan row. An ASN with several ports appears more than once. */
 export interface IxMember {
   asn: number
@@ -101,5 +110,5 @@ export interface MetaFile {
   exported_at: string
   /** Most recent `updated` across synced objects, which is the effective data freshness. */
   data_updated: string | null
-  counts: { ix: number; net: number; netixlan: number; fac: number }
+  counts: { ix: number; net: number; netixlan: number; fac: number; netfac: number }
 }

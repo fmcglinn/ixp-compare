@@ -1,8 +1,8 @@
 // Fetching the static JSON export. index.json and meta.json are loaded at start;
-// ix/<id>.json on demand; nets.json (~4 MB) only when a tab needs it.
+// ix/<id>.json on demand; nets.json (~4 MB) and facs.json (~1 MB) only when a tab needs them.
 // Each request is cached as a promise; a failed request is evicted so it can be retried.
 import { useEffect, useMemo, useState } from 'react'
-import type { IxDetail, IxIndexEntry, MetaFile, NetsFile } from './types'
+import type { FacsFile, IxDetail, IxIndexEntry, MetaFile, NetsFile } from './types'
 
 export class FetchError extends Error {
   readonly url: string
@@ -45,6 +45,7 @@ function cached<T>(path: string): Promise<T> {
 export const loadIndex = () => cached<IxIndexEntry[]>('index.json')
 export const loadMeta = () => cached<MetaFile>('meta.json')
 export const loadNets = () => cached<NetsFile>('nets.json')
+export const loadFacs = () => cached<FacsFile>('facs.json')
 export const loadIx = (id: number) => cached<IxDetail>(`ix/${id}.json`)
 
 /** Test hook: forget every cached request. */

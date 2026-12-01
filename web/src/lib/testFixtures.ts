@@ -1,5 +1,5 @@
 // Small hand-built fixtures shared by the src/lib tests. Not used by the app.
-import type { IxDetail, IxMember, NetInfo } from '../data/types'
+import type { FacEntry, IxDetail, IxMember, NetInfo } from '../data/types'
 
 export function port(asn: number, overrides: Partial<IxMember> = {}): IxMember {
   return { asn, speed: 10000, v4: '192.0.2.1', v6: null, rs: false, op: true, ...overrides }
@@ -28,6 +28,20 @@ export function makeIx(id: number, members: IxMember[], overrides: Partial<IxDet
     prefixes: [],
     facilities: [],
     members,
+    ...overrides,
+  }
+}
+
+export function makeFac(id: number, asns: number[], overrides: Partial<FacEntry> = {}): FacEntry {
+  return {
+    id,
+    name: `Fac${id}`,
+    city: null,
+    country: null,
+    campus_id: null,
+    campus: null,
+    org: null,
+    asns: [...asns].sort((a, b) => a - b),
     ...overrides,
   }
 }
