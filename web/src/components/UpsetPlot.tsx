@@ -15,19 +15,26 @@ export interface UpsetIx {
   ordinal: number
   name: string
   members: number
+  /** A set that is not an IX: this letter stands in for the IX swatch, and it gets no IX colour. */
+  mark?: string
 }
 
 /**
  * UpSet plot: one column per exact intersection (bar = networks on exactly those IXs, dots below
- * = which IXs). Hover a column for its count and IXs.
+ * = which IXs). Hover a column for its count and IXs. The rows can be other sets of networks
+ * than IXs, such as facilities: give each a `mark`.
  */
 export function UpsetPlot({
   ixs,
   sets,
+  sizeNoun = 'member',
 }: {
   ixs: UpsetIx[]
   sets: Intersection[]
+  /** What a row's size counts, singular. */
+  sizeNoun?: string
 }) {
+  const colorOf = (ix: UpsetIx) => (ix.mark === undefined ? ixColor(ix.ordinal) : 'var(--fg)')
   const [showAll, setShowAll] = useState(false)
   const shown = showAll ? sets : sets.slice(0, TOP)
   const maxCount = Math.max(1, ...sets.map((s) => s.count))
@@ -42,12 +49,12 @@ export function UpsetPlot({
       <div className="upset-scroll">
         <div className="upset-sets" style={{ paddingTop: BAR_H }}>
           {ixs.map((ix) => (
-            <div key={ix.id} className="upset-set" style={{ height: ROW_H }} title={`${ix.name}: ${fmtInt(ix.members)} members`}>
+            <div key={ix.id} className="upset-set" style={{ height: ROW_H }} title={`${ix.name}: ${countOf(ix.members, sizeNoun)}`}>
               <span className="upset-size num">{fmtInt(ix.members)}</span>
               <span className="upset-size-bar">
-                <span style={{ width: `${(ix.members / maxMembers) * 100}%`, background: ixColor(ix.ordinal) }} />
+                <span style={{ width: `${(ix.members / maxMembers) * 100}%`, background: colorOf(ix) }} />
               </span>
-              <IxSwatch ordinal={ix.ordinal} />
+              {ix.mark === undefined ? <IxSwatch ordinal={ix.ordinal} /> : <span className="fac-slot">{ix.mark}</span>}
               <span className="upset-name">{ix.name}</span>
             </div>
           ))}
@@ -81,7 +88,7 @@ export function UpsetPlot({
                     <span key={ix.id} className="upset-cell" style={{ height: ROW_H }}>
                       <span
                         className={rows[i] ? 'upset-dot on' : 'upset-dot'}
-                        style={rows[i] ? { background: ixColor(ix.ordinal) } : undefined}
+                        style={rows[i] ? { background: colorOf(ix) } : undefined}
                       />
                     </span>
                   ))}

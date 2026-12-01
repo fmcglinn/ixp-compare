@@ -150,14 +150,24 @@ export interface Intersection {
  * Ordered by count desc, then fewer IXs first, then selection order.
  */
 export function intersections(rows: PresenceRow[], ixIds: number[]): Intersection[] {
+  return groupIntersections(
+    rows.map((r) => ixIds.filter((id) => r.perIx.get(id))),
+    ixIds,
+  )
+}
+
+/**
+ * The same grouping for any kind of set. `present` has one entry per network: the ids of the
+ * sets it is in, in the order of `ixIds`. A network in none of them is not counted.
+ */
+export function groupIntersections(present: number[][], ixIds: number[]): Intersection[] {
   const bySig = new Map<string, Intersection>()
-  for (const r of rows) {
-    const present = ixIds.filter((id) => r.perIx.get(id))
-    if (present.length === 0) continue
-    const sig = present.join(',')
+  for (const ids of present) {
+    if (ids.length === 0) continue
+    const sig = ids.join(',')
     const hit = bySig.get(sig)
     if (hit) hit.count++
-    else bySig.set(sig, { ixIds: present, count: 1 })
+    else bySig.set(sig, { ixIds: ids, count: 1 })
   }
   const pos = (x: Intersection) => x.ixIds.map((id) => ixIds.indexOf(id))
   return [...bySig.values()].sort((a, b) => {
