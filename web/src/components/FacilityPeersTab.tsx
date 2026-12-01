@@ -11,6 +11,7 @@ import { useIxOrdinal } from '../lib/ixOrderContext'
 import { ixFilterKey, NO_PRESENCE_FILTER, presenceRowsFor, setFilterKey, type PresenceFilter } from '../lib/overlap'
 import { CsvButton, ErrorBox, ExtLink, IxHead, IxLink, ScrollBox, SectionHead } from './common'
 import { FacPicker } from './FacPicker'
+import { MAX_FACS } from '../lib/urlState'
 import { PresenceTable, type AsnSet } from './PresenceTable'
 import { UpsetPlot } from './UpsetPlot'
 
@@ -289,7 +290,7 @@ export function FacilityPeersTab({
     <section>
       <SectionHead title="Facility peers" />
       <p className="note">
-        Compare the networks in any number of facilities. A network is in a facility when it lists that
+        Compare the networks in up to {MAX_FACS} facilities. A network is in a facility when it lists that
         facility in PeeringDB; one that has not listed it is not shown there. Networks are matched by
         ASN only.
       </p>

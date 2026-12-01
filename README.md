@@ -12,14 +12,14 @@ PeeringDB.
 
 ## What it shows
 
-Pick any number of IXs, then switch between these tabs:
+Pick up to 50 IXs, then switch between these tabs:
 
 - **Overview**: members, ports, capacity, IPv6 and route-server figures, side by side.
 - **Overlap**: which networks are at which IXs (N-way, by ASN).
 - **Composition**: members broken down by what they state about themselves, such as port speed,
   traffic and network type.
 - **Facilities**: the facilities each IX lists, by operator.
-- **Facility peers**: pick any number of facilities to see which networks are in each, in several
+- **Facility peers**: pick up to 50 facilities to see which networks are in each, in several
   and in all of them, and which networks in each facility are not yet at the IXs you picked.
 - **My ASN**: enter your ASN to see the networks you'd newly reach at each IX.
 
