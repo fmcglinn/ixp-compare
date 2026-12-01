@@ -170,10 +170,13 @@ export function intersections(rows: PresenceRow[], ixIds: number[]): Intersectio
   })
 }
 
-/** Presence filter: a row must be a member at every IX in `at` and at none in `notAt`. */
+/**
+ * Presence filter: a row must be present at everything in `at` and at nothing in `notAt`.
+ * The keys are the members table's own: one per selected IX and one per extra ASN set.
+ */
 export interface PresenceFilter {
-  at: ReadonlySet<number>
-  notAt: ReadonlySet<number>
+  at: ReadonlySet<string>
+  notAt: ReadonlySet<string>
 }
 
 export const NO_PRESENCE_FILTER: PresenceFilter = { at: new Set(), notAt: new Set() }

@@ -1,7 +1,8 @@
-// Union of members across the selected IXs, matched by ASN only.
+// Networks against the selected IXs, matched by ASN only. The rows are the caller's: the
+// union of the IXs' members on the Overlap tab, the networks of two facilities on Facility peers.
 // TanStack Table v9: sorting + client pagination. Text / presence filters are applied to the
 // data before it reaches the table, so the table only sorts and pages.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   createColumnHelper,
   createPaginatedRowModel,
@@ -43,6 +44,27 @@ export interface PresenceData {
 }
 
 
+/** A named set of ASNs shown as its own yes/no column, such as the networks in one facility. */
+export interface AsnSet {
+  /** Unique among the sets given. */
+  key: string
+  /** Short column heading. */
+  label: string
+  /** Full name, for the heading's tooltip, the filter menu and the CSV heading. */
+  name: string
+  asns: ReadonlySet<number>
+}
+
+const NO_SETS: AsnSet[] = []
+
+/** Something rows can be filtered on: an extra ASN set or a selected IX. */
+interface Target {
+  key: string
+  name: string
+  kind: 'set' | 'ix'
+  has: (r: PresenceData) => boolean
+}
+
 const helper = createColumnHelper<typeof features, PresenceData>()
 
 function presenceText(p: IxPresence): string {
@@ -50,9 +72,15 @@ function presenceText(p: IxPresence): string {
 }
 
 /** `showPresent`: the "Present" column is shown only when its value can vary between rows. */
-function buildColumns(ixs: IxDetail[], ords: number[], showPresent: boolean): ColumnDef<typeof features, PresenceData, any>[] {
+function buildColumns(
+  ixs: IxDetail[],
+  ords: number[],
+  showPresent: boolean,
+  sets: AsnSet[],
+): ColumnDef<typeof features, PresenceData, any>[] {
   const present = helper.accessor('presentCount', {
-    header: 'Present',
+    // Next to set columns, "Present" alone would not say it counts IXs.
+    header: sets.length > 0 ? 'On IXs' : 'Present',
     sortDescFirst: true,
     cell: (c) => `${c.getValue()}/${ixs.length}`,
     meta: { numeric: true },
@@ -70,6 +98,25 @@ function buildColumns(ixs: IxDetail[], ords: number[], showPresent: boolean): Co
       cell: (c) => (c.row.original.name === null ? <span className="muted">Loading…</span> : c.getValue()),
       meta: { pin: 'pin-name' },
     }),
+    ...sets.map((set) =>
+      helper.accessor((r) => (set.asns.has(r.asn) ? 1 : 0), {
+        id: `set-${set.key}`,
+        header: () => (
+          <span title={set.name}>
+            {set.label}
+            <span className="sr-only">: {set.name}</span>
+          </span>
+        ),
+        sortDescFirst: true,
+        cell: (c) => (
+          <>
+            <span className={c.getValue() ? 'ix-dot set-dot' : 'ix-dot empty'} />
+            <span className="sr-only">{c.getValue() ? 'Yes' : 'No'}</span>
+          </>
+        ),
+        meta: { dot: true },
+      }),
+    ),
     helper.accessor((r) => r.type ?? '', {
       id: 'type',
       header: 'Type',
@@ -122,28 +169,36 @@ function toPresenceData(rows: PresenceRow[], nets: NetsFile | null): PresenceDat
   })
 }
 
-function applyFilters(data: PresenceData[], text: string, f: PresenceFilter): PresenceData[] {
+function applyFilters(data: PresenceData[], text: string, f: PresenceFilter, targets: Target[]): PresenceData[] {
   const q = text.trim().toLowerCase().replace(/^as(?=\d)/, '')
   let out = data
   if (q) out = out.filter((r) => String(r.asn).includes(q) || (r.name ?? '').toLowerCase().includes(q))
-  if (f.at.size || f.notAt.size)
-    out = out.filter(
-      (r) => [...f.at].every((id) => r.perIx.get(id)) && [...f.notAt].every((id) => !r.perIx.get(id)),
-    )
+  const at = targets.filter((t) => f.at.has(t.key))
+  const notAt = targets.filter((t) => f.notAt.has(t.key))
+  if (at.length || notAt.length)
+    out = out.filter((r) => at.every((t) => t.has(r)) && notAt.every((t) => !t.has(r)))
   return out
 }
 
+/** Checkbox wording. An IX has members; a set (a facility) just has networks in it. */
+const tickLabel = (t: Target, which: 'at' | 'notAt') =>
+  t.kind === 'ix' ? (which === 'at' ? 'Member at' : 'Not at') : which === 'at' ? 'In' : 'Not in'
+
 function PresenceFilterMenu({
-  ixs,
+  targets,
+  label,
   filter,
   onToggle,
   onClear,
 }: {
-  ixs: IxDetail[]
+  targets: Target[]
+  label: string
   filter: PresenceFilter
-  onToggle: (which: 'at' | 'notAt', id: number, checked: boolean) => void
+  onToggle: (which: 'at' | 'notAt', key: string, checked: boolean) => void
   onClear: () => void
 }) {
+  // With sets in the list the rows are not all IXs, so the headings turn generic.
+  const mixed = targets.some((t) => t.kind === 'set')
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -171,29 +226,31 @@ function PresenceFilterMenu({
         aria-controls="presence-filter"
         onClick={() => setOpen(!open)}
       >
-        Filter by IX{active ? ` (${active})` : ''} ▾
+        {label}{active ? ` (${active})` : ''} ▾
       </button>
       {open && (
         <div id="presence-filter" className="popover" role="group" aria-label="Filter by presence">
           <table className="presence-grid">
             <thead>
               <tr>
-                <th scope="col">IX</th>
-                <th scope="col">Member at</th>
-                <th scope="col">Not at</th>
+                <th scope="col">{mixed ? 'Present at' : 'IX'}</th>
+                <th scope="col">{mixed ? 'Yes' : 'Member at'}</th>
+                <th scope="col">{mixed ? 'No' : 'Not at'}</th>
               </tr>
             </thead>
             <tbody>
-              {ixs.map((ix) => (
-                <tr key={ix.id}>
-                  <th scope="row">{ix.name}</th>
+              {targets.map((t) => (
+                <tr key={t.key}>
+                  <th scope="row" title={t.name}>
+                    {t.name}
+                  </th>
                   {(['at', 'notAt'] as const).map((which) => (
                     <td key={which}>
                       <input
                         type="checkbox"
-                        aria-label={`${which === 'at' ? 'Member at' : 'Not at'} ${ix.name}`}
-                        checked={filter[which].has(ix.id)}
-                        onChange={(e) => onToggle(which, ix.id, e.target.checked)}
+                        aria-label={`${tickLabel(t, which)} ${t.name}`}
+                        checked={filter[which].has(t.key)}
+                        onChange={(e) => onToggle(which, t.key, e.target.checked)}
                       />
                     </td>
                   ))}
@@ -215,24 +272,25 @@ function PresenceFilterMenu({
   )
 }
 
-/** Keeps the active IX filter visible while the menu is closed. */
+/** Keeps the active presence filter visible while the menu is closed. */
 function PresenceSummary({
-  ixs,
+  targets,
   filter,
   onClear,
 }: {
-  ixs: IxDetail[]
+  targets: Target[]
   filter: PresenceFilter
   onClear: () => void
 }) {
   if (!filter.at.size && !filter.notAt.size) return null
-  const names = (set: ReadonlySet<number>) =>
-    ixs.filter((ix) => set.has(ix.id)).map((ix) => ix.name).join(', ')
+  const names = (set: ReadonlySet<string>) =>
+    targets.filter((t) => set.has(t.key)).map((t) => t.name).join(', ')
+  const mixed = targets.some((t) => t.kind === 'set')
   return (
     <p className="small presence-summary">
       {filter.at.size > 0 && (
         <>
-          Member at <strong>{names(filter.at)}</strong>
+          {mixed ? 'At' : 'Member at'} <strong>{names(filter.at)}</strong>
         </>
       )}
       {filter.at.size > 0 && filter.notAt.size > 0 && ' · '}
@@ -250,13 +308,15 @@ function PresenceSummary({
 
 interface ColMeta {
   numeric?: boolean
+  /** A yes/no dot column. */
+  dot?: boolean
   /** Sticky-left class: ASN and Name stay in view while the IX columns scroll (see index.css). */
   pin?: 'pin-asn' | 'pin-name'
 }
 
 function cellClass(meta: unknown): string | undefined {
   const m = (meta ?? {}) as ColMeta
-  return [m.numeric && 'num', m.pin].filter(Boolean).join(' ') || undefined
+  return [m.numeric && 'num', m.dot && 'dot-col', m.pin].filter(Boolean).join(' ') || undefined
 }
 
 const sortMark = { asc: ' ▲', desc: ' ▼' } as const
@@ -265,10 +325,20 @@ export function PresenceTable({
   ixs,
   rows,
   nets,
+  sets = NO_SETS,
+  title,
+  csvKind = 'presence',
+  filterLabel = 'Filter by IX',
 }: {
   ixs: IxDetail[]
   rows: PresenceRow[]
   nets: NetsFile | null
+  /** Extra yes/no columns, also offered in the filter menu and written to the CSV. */
+  sets?: AsnSet[]
+  /** Section heading. Defaults to the member count. */
+  title?: ReactNode
+  csvKind?: string
+  filterLabel?: string
 }) {
   const [sel, onSelChange] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
   const [text, setText] = useState('')
@@ -276,21 +346,29 @@ export function PresenceTable({
   const [sorting, setSorting] = useState<SortingState>([])
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 50 })
 
-  // Ignore ticks for IXs that have since been removed from the selection.
+  const targets = useMemo<Target[]>(
+    () => [
+      ...sets.map((s): Target => ({ key: `set-${s.key}`, name: s.name, kind: 'set', has: (r) => s.asns.has(r.asn) })),
+      ...ixs.map((ix): Target => ({ key: `ix-${ix.id}`, name: ix.name, kind: 'ix', has: (r) => !!r.perIx.get(ix.id) })),
+    ],
+    [sets, ixs],
+  )
+  // Ignore ticks for IXs (or sets) that have since been removed.
   const filter = useMemo<PresenceFilter>(() => {
-    const ids = new Set(ixs.map((ix) => ix.id))
+    const keys = new Set(targets.map((t) => t.key))
     return {
-      at: new Set([...atSel].filter((id) => ids.has(id))),
-      notAt: new Set([...notAtSel].filter((id) => ids.has(id))),
+      at: new Set([...atSel].filter((k) => keys.has(k))),
+      notAt: new Set([...notAtSel].filter((k) => keys.has(k))),
     }
-  }, [ixs, atSel, notAtSel])
+  }, [targets, atSel, notAtSel])
   // "Present" is constant once every IX is ticked one way or the other.
-  const showPresent = ixs.length > 1 && filter.at.size + filter.notAt.size < ixs.length
+  const ixTicked = targets.filter((t) => t.kind === 'ix' && (filter.at.has(t.key) || filter.notAt.has(t.key))).length
+  const showPresent = ixs.length > 1 && ixTicked < ixs.length
   const ordOf = useIxOrdinal(ixs)
   const ordKey = ixs.map((ix) => ordOf(ix.id)).join(',')
   const columns = useMemo(
-    () => buildColumns(ixs, ordKey.split(',').map(Number), showPresent),
-    [ixs, ordKey, showPresent],
+    () => buildColumns(ixs, ordKey ? ordKey.split(',').map(Number) : [], showPresent, sets),
+    [ixs, ordKey, showPresent, sets],
   )
   // Whenever the filter changes (menu or Clear): back to page 1, and drop a
   // "Present" sort once that column is hidden. Adjusted during render, not in an effect.
@@ -302,15 +380,15 @@ export function PresenceTable({
     if (!showPresent) setSorting((st) => st.filter((x) => x.id !== 'presentCount'))
   }
   const all = useMemo(() => toPresenceData(rows, nets), [rows, nets])
-  const data = useMemo(() => applyFilters(all, text, filter), [all, text, filter])
+  const data = useMemo(() => applyFilters(all, text, filter, targets), [all, text, filter, targets])
 
-  const toggle = (which: 'at' | 'notAt', id: number, checked: boolean) => {
+  const toggle = (which: 'at' | 'notAt', id: string, checked: boolean) => {
     const at = new Set(filter.at)
     const notAt = new Set(filter.notAt)
     const [mine, other] = which === 'at' ? [at, notAt] : [notAt, at]
     if (checked) {
       mine.add(id)
-      other.delete(id) // "member at" and "not at" the same IX can't both hold
+      other.delete(id) // "at" and "not at" the same IX or set can't both hold
     } else mine.delete(id)
     onSelChange({ at, notAt })
   }
@@ -333,6 +411,7 @@ export function PresenceTable({
       r.name,
       r.type,
       r.policy,
+      ...sets.map((s) => (s.asns.has(r.asn) ? 'yes' : 'no')),
       r.presentCount,
       ...ixs.flatMap((ix) => {
         const p = r.perIx.get(ix.id)
@@ -345,15 +424,16 @@ export function PresenceTable({
 
   return (
     <section>
-      <SectionHead title={`Members (${fmtInt(rows.length)} distinct ASNs)`}>
+      <SectionHead title={title ?? `Members (${fmtInt(rows.length)} distinct ASNs)`}>
         <CsvButton
-          kind="presence"
+          kind={csvKind}
           ixIds={ids}
           headers={[
             'ASN',
             'Name',
             'Type',
             'Policy',
+            ...sets.map((s) => s.name),
             'Present count',
             ...ixs.flatMap((ix) => [`${ix.name} ports`, `${ix.name} total Mbps`]),
           ]}
@@ -373,15 +453,21 @@ export function PresenceTable({
             setPagination((p) => ({ ...p, pageIndex: 0 }))
           }}
         />
-        {ixs.length > 1 && (
-          <PresenceFilterMenu ixs={ixs} filter={filter} onToggle={toggle} onClear={clearPresence} />
+        {targets.length > 1 && (
+          <PresenceFilterMenu
+            targets={targets}
+            label={filterLabel}
+            filter={filter}
+            onToggle={toggle}
+            onClear={clearPresence}
+          />
         )}
         <span className="muted small num">{fmtInt(total)} shown</span>
       </div>
-      {ixs.length > 1 && <PresenceSummary ixs={ixs} filter={filter} onClear={clearPresence} />}
+      {targets.length > 1 && <PresenceSummary targets={targets} filter={filter} onClear={clearPresence} />}
       <p className="note">
-        Per-IX cells: number of ports × their combined speed. Type and policy are as each network
-        states in PeeringDB.
+        {ixs.length > 0 && 'Per-IX cells: number of ports × their combined speed. '}Type and policy are as
+        each network states in PeeringDB.
       </p>
       <ScrollBox>
         <table className="grid members">

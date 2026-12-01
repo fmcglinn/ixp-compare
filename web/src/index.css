@@ -540,6 +540,10 @@ th.num {
 .presence-grid th[scope='row'] {
   text-align: left;
   font-weight: 500;
+  /* Facility names run long; the full name is in the title. */
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .presence-grid thead th {
   font-size: 0.85em;
@@ -1178,6 +1182,18 @@ table.fac.fac-shared th:nth-child(4) { width: 20%; }
 .ix-dot.empty {
   background: none;
   border: 1.5px solid var(--border);
+}
+/* A yes dot that belongs to no IX, so it takes the text colour, not an IX hue. */
+.ix-dot.set-dot {
+  background: var(--fg);
+}
+.members .dot-col {
+  text-align: center;
+}
+/* Facility peers: the A / B letter that ties a chip to its table column. */
+.fac-slot {
+  font-weight: 700;
+  padding: 0 2px 0 4px;
 }
 .ix-heading {
   display: flex;
