@@ -24,6 +24,9 @@ export interface FacPeerSplit {
   onNone: Record<FacBucket, BucketCount> | null
 }
 
+/** The letter that names a picked facility, by its position: the first is A, the second B. */
+export const facSlot = (i: number) => String.fromCharCode(65 + i)
+
 const byNumber = (a: number, b: number) => a - b
 
 export function facPeerSplit(a: FacEntry, b: FacEntry, ixs: IxDetail[]): FacPeerSplit {

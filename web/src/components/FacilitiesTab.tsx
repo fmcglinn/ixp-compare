@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react'
 import type { IxDetail, IxFacility } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { facilitiesByOperator, sharedFacilities } from '../lib/facilities'
-import { countOf, fmtInt, stated } from '../lib/format'
+import { countOf, fmtInt, pdbFacUrl, stated } from '../lib/format'
 import { ixColor } from '../lib/ixColor'
 import { useIxOrdinal } from '../lib/ixOrderContext'
 import { NOT_STATED } from '../lib/metrics'
-import { CsvButton, IxHead, IxLink, NotStated, ScrollBox, SectionHead, Stated } from './common'
+import { CsvButton, ExtLink, IxHead, IxLink, NotStated, ScrollBox, SectionHead, Stated } from './common'
 import { GroupedBars, IxLegend, type BarGroup } from './GroupedBars'
 import { IxSwatch } from './ixOrder'
 
@@ -17,9 +17,7 @@ function FacCells({ fac }: { fac: IxFacility }) {
   return (
     <>
       <td>
-        <a href={`https://www.peeringdb.com/fac/${fac.id}`} target="_blank" rel="noopener noreferrer">
-          {fac.name}
-        </a>
+        <ExtLink href={pdbFacUrl(fac.id)}>{fac.name}</ExtLink>
       </td>
       <td>
         <Stated value={fac.city} />, <Stated value={fac.country} />

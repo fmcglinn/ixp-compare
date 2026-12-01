@@ -5,6 +5,7 @@ describe('parseUrlState', () => {
   test('parses ix list, asn and tab', () => {
     expect(parseUrlState('?ix=26,31,87&asn=1234&tab=overlap')).toEqual({
       ix: [26, 31, 87],
+      fac: [],
       asn: 1234,
       tab: 'overlap',
     })
@@ -15,7 +16,7 @@ describe('parseUrlState', () => {
   })
 
   test('empty query gives empty state', () => {
-    expect(parseUrlState('')).toEqual({ ix: [], asn: null, tab: null })
+    expect(parseUrlState('')).toEqual({ ix: [], fac: [], asn: null, tab: null })
   })
 
   test('ignores invalid ix ids, dedupes and keeps first-seen order', () => {
@@ -24,6 +25,12 @@ describe('parseUrlState', () => {
 
   test('accepts percent-encoded commas and repeated ix params', () => {
     expect(parseUrlState('?ix=1%2C2&ix=3,1').ix).toEqual([1, 2, 3])
+  })
+
+  test('fac keeps the first two valid ids, in order', () => {
+    expect(parseUrlState('?fac=34,1').fac).toEqual([34, 1])
+    expect(parseUrlState('?fac=34,x,34,1,7').fac).toEqual([34, 1])
+    expect(parseUrlState('?fac=').fac).toEqual([])
   })
 
   test('invalid asn becomes null', () => {
@@ -40,27 +47,34 @@ describe('parseUrlState', () => {
 
 describe('serializeUrlState', () => {
   test('writes ix with literal commas, then asn, then tab', () => {
-    expect(serializeUrlState({ ix: [26, 31, 87], asn: 1234, tab: 'overlap' })).toBe(
+    expect(serializeUrlState({ ix: [26, 31, 87], fac: [], asn: 1234, tab: 'overlap' })).toBe(
       '?ix=26,31,87&asn=1234&tab=overlap',
     )
   })
 
   test('omits empty parts; fully empty state is the empty string', () => {
-    expect(serializeUrlState({ ix: [], asn: null, tab: null })).toBe('')
-    expect(serializeUrlState({ ix: [1], asn: null, tab: null })).toBe('?ix=1')
+    expect(serializeUrlState({ ix: [], fac: [], asn: null, tab: null })).toBe('')
+    expect(serializeUrlState({ ix: [1], fac: [], asn: null, tab: null })).toBe('?ix=1')
+  })
+
+  test('writes fac after ix', () => {
+    expect(serializeUrlState({ ix: [26], fac: [34, 1], asn: null, tab: 'facpeers' })).toBe(
+      '?ix=26&fac=34,1&tab=facpeers',
+    )
   })
 
   test('encodes the tab', () => {
-    expect(serializeUrlState({ ix: [], asn: null, tab: 'a b&c' })).toBe('?tab=a%20b%26c')
+    expect(serializeUrlState({ ix: [], fac: [], asn: null, tab: 'a b&c' })).toBe('?tab=a%20b%26c')
   })
 })
 
 describe('round trip', () => {
   test.each([
-    { ix: [26, 31, 87], asn: 1234, tab: 'overlap' },
-    { ix: [1], asn: null, tab: null },
-    { ix: [], asn: 65000, tab: 'a b&c' },
-    { ix: [], asn: null, tab: null },
+    { ix: [26, 31, 87], fac: [], asn: 1234, tab: 'overlap' },
+    { ix: [1], fac: [], asn: null, tab: null },
+    { ix: [26], fac: [34, 1], asn: null, tab: 'facpeers' },
+    { ix: [], fac: [], asn: 65000, tab: 'a b&c' },
+    { ix: [], fac: [], asn: null, tab: null },
   ])('%o', (state) => {
     expect(parseUrlState(serializeUrlState(state))).toEqual(state)
   })

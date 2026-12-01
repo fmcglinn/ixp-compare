@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
 import { clearDataCache } from './data/load'
 import { fmtLocal } from './lib/format'
-import { makeIx, port } from './lib/testFixtures'
+import { makeFac, makeIx, port } from './lib/testFixtures'
 import { entry } from './test/indexFixtures'
 
 const files: Record<string, unknown> = {
@@ -14,10 +14,11 @@ const files: Record<string, unknown> = {
   '/data/meta.json': {
     exported_at: '2026-11-05T07:23:19+00:00',
     data_updated: '2026-11-05 07:12:34',
-    counts: { ix: 2, net: 3, netixlan: 4, fac: 0 },
+    counts: { ix: 2, net: 3, netixlan: 4, fac: 0, netfac: 0 },
   },
   '/data/ix/26.json': makeIx(26, [port(1), port(2)], { name: 'AMS-IX' }),
   '/data/ix/31.json': makeIx(31, [port(2), port(3)], { name: 'DE-CIX Frankfurt' }),
+  '/data/facs.json': [makeFac(5, [1, 2], { name: 'Fac Five' }), makeFac(7, [2, 9], { name: 'Fac Seven' })],
 }
 
 beforeEach(() => {
@@ -52,6 +53,28 @@ describe('App URL state', () => {
     // Normalised: invalid/duplicate ids dropped, ASN canonicalised; nets.json is not fetched here.
     await waitFor(() => expect(window.location.search).toBe('?ix=31,26&asn=65001&tab=facilities'))
     expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).not.toContain('/data/nets.json')
+  })
+
+  test('restores the two facilities, and the Facility peers tab works with no IX selected', async () => {
+    window.history.replaceState(null, '', '/?fac=7,5,7,3&tab=facpeers')
+    render(<App />)
+
+    const chips = await screen.findByRole('list', { name: 'Selected facilities' })
+    expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Fac Seven'),
+      expect.stringContaining('Fac Five'),
+    ])
+    expect(screen.getByText('In both').closest('.card')).toHaveTextContent(/1$/)
+    await waitFor(() => expect(window.location.search).toBe('?fac=7,5&tab=facpeers'))
+  })
+
+  test('facs.json is fetched only on the Facility peers tab', async () => {
+    window.history.replaceState(null, '', '/?ix=26&fac=7,5&tab=overlap')
+    render(<App />)
+    await screen.findByRole('heading', { name: /^Members/ })
+    expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).not.toContain('/data/facs.json')
+    // the pair stays in the URL while another tab is open
+    expect(window.location.search).toBe('?ix=26&fac=7,5&tab=overlap')
   })
 
   test('unknown tab falls back to overview', async () => {

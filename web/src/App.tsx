@@ -3,11 +3,12 @@ import { AsnTab } from './components/AsnTab'
 import { ErrorBox, Loading } from './components/common'
 import { CompositionTab } from './components/CompositionTab'
 import { FacilitiesTab } from './components/FacilitiesTab'
+import { FacilityPeersTab } from './components/FacilityPeersTab'
 import { Footer } from './components/Footer'
 import { IxPicker } from './components/IxPicker'
 import { OverlapTab } from './components/OverlapTab'
 import { OverviewTab } from './components/OverviewTab'
-import { loadIndex, loadMeta, loadNets, useIxDetails, useResource } from './data/load'
+import { loadFacs, loadIndex, loadMeta, loadNets, useIxDetails, useResource } from './data/load'
 import { ThemeToggle } from './components/ThemeToggle'
 import { IxOrderProvider } from './components/ixOrder'
 import { parseUrlState, serializeUrlState } from './lib/urlState'
@@ -17,46 +18,51 @@ const TABS = [
   { id: 'overlap', label: 'Overlap' },
   { id: 'composition', label: 'Composition' },
   { id: 'facilities', label: 'Facilities' },
+  { id: 'facpeers', label: 'Facility peers' },
   { id: 'asn', label: 'My ASN' },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
 
-const NEEDS_NETS: ReadonlySet<TabId> = new Set(['overlap', 'composition', 'asn'])
+const NEEDS_NETS: ReadonlySet<TabId> = new Set(['overlap', 'composition', 'facpeers', 'asn'])
+/** Tabs with something to show before any IX is selected. */
+const WORKS_WITHOUT_IX: ReadonlySet<TabId> = new Set(['facpeers', 'asn'])
 
 const isTab = (t: string | null): t is TabId => TABS.some((x) => x.id === t)
 
 function initialState() {
   const s = parseUrlState(window.location.search)
-  return { ix: s.ix, asn: s.asn, tab: isTab(s.tab) ? s.tab : ('overview' as TabId) }
+  return { ix: s.ix, fac: s.fac, asn: s.asn, tab: isTab(s.tab) ? s.tab : ('overview' as TabId) }
 }
 
 function App() {
   const [init] = useState(initialState)
   const [selected, setSelected] = useState<number[]>(init.ix)
+  const [facPair, setFacPair] = useState<number[]>(init.fac)
   const [asn, setAsn] = useState<number | null>(init.asn)
   const [tab, setTab] = useState<TabId>(init.tab)
 
   const index = useResource(loadIndex)
   const meta = useResource(loadMeta)
   const nets = useResource(loadNets, NEEDS_NETS.has(tab))
+  const facs = useResource(loadFacs, tab === 'facpeers')
   const details = useIxDetails(selected)
 
   useEffect(() => {
-    const qs = serializeUrlState({ ix: selected, asn, tab: tab === 'overview' ? null : tab })
+    const qs = serializeUrlState({ ix: selected, fac: facPair, asn, tab: tab === 'overview' ? null : tab })
     const url = `${window.location.pathname}${qs}${window.location.hash}`
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`)
       window.history.replaceState(window.history.state, '', url)
-  }, [selected, asn, tab])
+  }, [selected, facPair, asn, tab])
 
   const ready = details.loading.length === 0
   const ixs = details.ixs
 
   function body() {
-    if (tab !== 'asn' && selected.length === 0)
+    if (!WORKS_WITHOUT_IX.has(tab) && selected.length === 0)
       return <p className="note callout">Search above and select one or more IXs to compare.</p>
     if (!ready) return <Loading what={`IX data (${details.loading.join(', ')})`} />
-    if (tab !== 'asn' && ixs.length === 0) return null
+    if (!WORKS_WITHOUT_IX.has(tab) && ixs.length === 0) return null
     switch (tab) {
       case 'overview':
         return <OverviewTab ixs={ixs} />
@@ -64,6 +70,12 @@ function App() {
         return <OverlapTab ixs={ixs} nets={nets} />
       case 'facilities':
         return <FacilitiesTab ixs={ixs} />
+      case 'facpeers':
+        if (facs.status === 'error') return <ErrorBox>Could not load facility data: {facs.error}</ErrorBox>
+        if (facs.status !== 'ok') return <Loading what="facility data (facs.json, ~1 MB)" />
+        return (
+          <FacilityPeersTab ixs={ixs} nets={nets} facs={facs.value} selected={facPair} onChange={setFacPair} />
+        )
       case 'composition':
       case 'asn':
         if (nets.status === 'error') return <ErrorBox>Could not load network data: {nets.error}</ErrorBox>

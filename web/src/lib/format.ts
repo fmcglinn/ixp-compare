@@ -33,6 +33,7 @@ export function safeHref(url: string | null): string | null {
 
 export const pdbAsnUrl = (asn: number) => `https://www.peeringdb.com/asn/${asn}`
 export const pdbIxUrl = (id: number) => `https://www.peeringdb.com/ix/${id}`
+export const pdbFacUrl = (id: number) => `https://www.peeringdb.com/fac/${id}`
 
 export function today(): string {
   return new Date().toISOString().slice(0, 10)
