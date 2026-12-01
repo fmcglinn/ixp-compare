@@ -1,55 +1,92 @@
-// Comparing the networks in two facilities, and how many of them are on each selected IX.
-// A network is in a facility only when PeeringDB has a netfac for it (facs.json). Facilities
-// are matched by PeeringDB facility id and networks by ASN, never by name or location.
+// Comparing the networks in any number of facilities, and how many of them are on each
+// selected IX. A network is in a facility only when PeeringDB has a netfac for it (facs.json).
+// Facilities are matched by PeeringDB facility id and networks by ASN, never by name or location.
 import type { FacEntry, IxDetail } from '../data/types'
 import { distinctAsns, pctOf } from './metrics'
+import { groupIntersections, type Intersection } from './overlap'
 
-/** Where a network is, of the two facilities compared. */
-export type FacBucket = 'aOnly' | 'both' | 'bOnly'
-
-export const FAC_BUCKETS: readonly FacBucket[] = ['aOnly', 'both', 'bOnly']
-
-export interface BucketCount {
-  count: number
-  /** % (0-100) of the networks in the bucket; null when the bucket is empty. */
-  pct: number | null
+export interface FacOverlap {
+  /** Distinct ASNs across the facilities, ascending. */
+  union: number[]
+  /** ASNs in every one of the facilities. */
+  inAll: number[]
+  /** Facility id -> the ASNs in that facility and in no other. */
+  onlyIn: Map<number, number[]>
+  /**
+   * Exact intersections: every ASN counts once, under the precise set of facilities it is in.
+   * `ixIds` holds facility ids here. Most networks first.
+   */
+  sets: Intersection[]
 }
-
-export interface FacPeerSplit {
-  /** ASNs in each bucket, ascending. Every ASN in A or B is in exactly one. */
-  asns: Record<FacBucket, number[]>
-  /** One entry per IX, in the order given: that IX's members in each bucket. */
-  perIx: { ixId: number; counts: Record<FacBucket, BucketCount> }[]
-  /** Networks in each bucket that are members of none of the IXs. Null when no IX is given. */
-  onNone: Record<FacBucket, BucketCount> | null
-}
-
-/** The letter that names a picked facility, by its position: the first is A, the second B. */
-export const facSlot = (i: number) => String.fromCharCode(65 + i)
 
 const byNumber = (a: number, b: number) => a - b
 
-export function facPeerSplit(a: FacEntry, b: FacEntry, ixs: IxDetail[]): FacPeerSplit {
-  const inA = new Set(a.asns)
-  const inB = new Set(b.asns)
-  const asns: Record<FacBucket, number[]> = {
-    aOnly: [...inA].filter((x) => !inB.has(x)).sort(byNumber),
-    both: [...inA].filter((x) => inB.has(x)).sort(byNumber),
-    bOnly: [...inB].filter((x) => !inA.has(x)).sort(byNumber),
-  }
-  const members = ixs.map(distinctAsns)
-  const count = (test: (asn: number) => boolean): Record<FacBucket, BucketCount> => {
-    const of = (bucket: FacBucket): BucketCount => {
-      const n = asns[bucket].filter(test).length
-      return { count: n, pct: pctOf(n, asns[bucket].length) }
+/** If the same facility is given twice, the first copy is used. */
+function uniqueFacs(facs: FacEntry[]): FacEntry[] {
+  const seen = new Set<number>()
+  return facs.filter((f) => !seen.has(f.id) && seen.add(f.id))
+}
+
+export function facOverlap(facs: FacEntry[]): FacOverlap {
+  const unique = uniqueFacs(facs)
+  const ids = unique.map((f) => f.id)
+  /** ASN -> the facilities it is in, in the order given. */
+  const where = new Map<number, number[]>()
+  for (const f of unique)
+    for (const asn of new Set(f.asns)) {
+      const at = where.get(asn)
+      if (at) at.push(f.id)
+      else where.set(asn, [f.id])
     }
-    return { aOnly: of('aOnly'), both: of('both'), bOnly: of('bOnly') }
+  const union = [...where.keys()].sort(byNumber)
+  return {
+    union,
+    inAll: unique.length === 0 ? [] : union.filter((asn) => where.get(asn)!.length === unique.length),
+    onlyIn: new Map(
+      ids.map((id) => [id, union.filter((asn) => where.get(asn)!.length === 1 && where.get(asn)![0] === id)]),
+    ),
+    sets: groupIntersections([...where.values()], ids),
+  }
+}
+
+export interface Share {
+  count: number
+  /** % (0-100) of the networks counted against; null when there are none. */
+  pct: number | null
+}
+
+export interface IxCounts {
+  /** Distinct networks counted. */
+  total: number
+  /** One entry per IX, in the order given: how many of the networks are members. */
+  perIx: Share[]
+  /** Networks that are members of none of the IXs. Null when no IX is given. */
+  onNone: Share | null
+}
+
+/** How many of these networks are members of each IX, and of none of them. */
+export function ixCounts(asns: number[], ixs: IxDetail[]): IxCounts {
+  const nets = [...new Set(asns)]
+  const members = ixs.map(distinctAsns)
+  const share = (test: (asn: number) => boolean): Share => {
+    const count = nets.filter(test).length
+    return { count, pct: pctOf(count, nets.length) }
   }
   return {
-    asns,
-    perIx: ixs.map((ix, i) => ({ ixId: ix.id, counts: count((asn) => members[i].has(asn)) })),
-    onNone: ixs.length === 0 ? null : count((asn) => !members.some((m) => m.has(asn))),
+    total: nets.length,
+    perIx: members.map((m) => share((asn) => m.has(asn))),
+    onNone: ixs.length === 0 ? null : share((asn) => !members.some((m) => m.has(asn))),
   }
+}
+
+/**
+ * The letters that name a picked facility, by its position: A, B, ... Z, then AA, AB, ...
+ * as spreadsheet columns are named.
+ */
+export function facSlot(i: number): string {
+  let out = ''
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out
+  return out
 }
 
 /**

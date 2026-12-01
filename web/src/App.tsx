@@ -38,7 +38,7 @@ function initialState() {
 function App() {
   const [init] = useState(initialState)
   const [selected, setSelected] = useState<number[]>(init.ix)
-  const [facPair, setFacPair] = useState<number[]>(init.fac)
+  const [facIds, setFacIds] = useState<number[]>(init.fac)
   const [asn, setAsn] = useState<number | null>(init.asn)
   const [tab, setTab] = useState<TabId>(init.tab)
 
@@ -49,11 +49,11 @@ function App() {
   const details = useIxDetails(selected)
 
   useEffect(() => {
-    const qs = serializeUrlState({ ix: selected, fac: facPair, asn, tab: tab === 'overview' ? null : tab })
+    const qs = serializeUrlState({ ix: selected, fac: facIds, asn, tab: tab === 'overview' ? null : tab })
     const url = `${window.location.pathname}${qs}${window.location.hash}`
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`)
       window.history.replaceState(window.history.state, '', url)
-  }, [selected, facPair, asn, tab])
+  }, [selected, facIds, asn, tab])
 
   const ready = details.loading.length === 0
   const ixs = details.ixs
@@ -74,7 +74,7 @@ function App() {
         if (facs.status === 'error') return <ErrorBox>Could not load facility data: {facs.error}</ErrorBox>
         if (facs.status !== 'ok') return <Loading what="facility data (facs.json, ~1 MB)" />
         return (
-          <FacilityPeersTab ixs={ixs} nets={nets} facs={facs.value} selected={facPair} onChange={setFacPair} />
+          <FacilityPeersTab ixs={ixs} nets={nets} facs={facs.value} selected={facIds} onChange={setFacIds} />
         )
       case 'composition':
       case 'asn':

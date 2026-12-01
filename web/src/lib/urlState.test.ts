@@ -27,9 +27,9 @@ describe('parseUrlState', () => {
     expect(parseUrlState('?ix=1%2C2&ix=3,1').ix).toEqual([1, 2, 3])
   })
 
-  test('fac keeps the first two valid ids, in order', () => {
+  test('fac keeps every valid id, deduped, in order', () => {
     expect(parseUrlState('?fac=34,1').fac).toEqual([34, 1])
-    expect(parseUrlState('?fac=34,x,34,1,7').fac).toEqual([34, 1])
+    expect(parseUrlState('?fac=34,x,34,1,7').fac).toEqual([34, 1, 7])
     expect(parseUrlState('?fac=').fac).toEqual([])
   })
 
@@ -72,7 +72,7 @@ describe('round trip', () => {
   test.each([
     { ix: [26, 31, 87], fac: [], asn: 1234, tab: 'overlap' },
     { ix: [1], fac: [], asn: null, tab: null },
-    { ix: [26], fac: [34, 1], asn: null, tab: 'facpeers' },
+    { ix: [26], fac: [34, 1, 7], asn: null, tab: 'facpeers' },
     { ix: [], fac: [], asn: 65000, tab: 'a b&c' },
     { ix: [], fac: [], asn: null, tab: null },
   ])('%o', (state) => {

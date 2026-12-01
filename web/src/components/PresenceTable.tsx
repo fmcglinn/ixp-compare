@@ -1,5 +1,5 @@
 // Networks against the selected IXs, matched by ASN only. The rows are the caller's: the
-// union of the IXs' members on the Overlap tab, the networks of two facilities on Facility peers.
+// union of the IXs' members on the Overlap tab, the networks of the picked facilities on Facility peers.
 // TanStack Table v9: sorting + client pagination. Text / presence filters are applied to the
 // data before it reaches the table, so the table only sorts and pages.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'

@@ -1,6 +1,6 @@
 // URL query state: ?ix=26,31,87&fac=1,34&asn=1234&tab=overlap
 // Invalid ix and fac ids are ignored; ids are deduped keeping first-seen order.
-// fac holds the two facilities being compared (A, then B); any further ids are dropped.
+// fac holds the facilities being compared, in the order picked (A, B, C, ...).
 // tab is passed through as given (the UI decides which tabs exist).
 
 export interface UrlState {
@@ -11,8 +11,6 @@ export interface UrlState {
 }
 
 const MAX_ASN = 4294967295
-/** The facility comparison is between two facilities. */
-export const MAX_FACS = 2
 
 function positiveInt(raw: string, max = Number.MAX_SAFE_INTEGER): number | null {
   if (!/^\d+$/.test(raw)) return null
@@ -43,7 +41,7 @@ export function parseUrlState(search: string): UrlState {
   const params = new URLSearchParams(search)
   return {
     ix: parseIxList(params.getAll('ix')),
-    fac: parseIxList(params.getAll('fac')).slice(0, MAX_FACS),
+    fac: parseIxList(params.getAll('fac')),
     asn: parseAsn(params.get('asn')),
     tab: params.get('tab') || null,
   }

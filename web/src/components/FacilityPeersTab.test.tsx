@@ -3,12 +3,13 @@ import { describe, expect, test, vi } from 'vitest'
 import { makeFac, makeIx, net, port } from '../lib/testFixtures'
 import { FacilityPeersTab } from './FacilityPeersTab'
 
-// Facility 1: AS65001, AS65002, AS65003     Facility 2: AS65003, AS65004
+// Facility 1: AS65001, AS65002, AS65003     Facility 2: AS65003, AS65004     Facility 4: AS65003, AS65005
 // IX 1: AS65001, AS65003                    IX 2: AS65004
 const facs = [
   makeFac(1, [65001, 65002, 65003], { name: 'Alpha DC', city: 'Metro', country: 'XX', org: 'Alpha Ltd' }),
   makeFac(2, [65003, 65004], { name: 'Beta Tower', city: 'Metro', country: 'XX' }),
   makeFac(3, [], { name: 'Gamma Hall' }),
+  makeFac(4, [65003, 65005], { name: 'Delta Yard', city: 'Metro', country: 'XX' }),
 ]
 const ix1 = makeIx(1, [port(65001), port(65003)])
 const ix2 = makeIx(2, [port(65004)])
@@ -19,6 +20,7 @@ const nets = {
     '65002': net([], { n: 'Net Two' }),
     '65003': net([1], { n: 'Net Three' }),
     '65004': net([2], { n: 'Net Four' }),
+    '65005': net([], { n: 'Net Five' }),
   },
 }
 
@@ -26,27 +28,39 @@ const show = (selected: number[], ixs = [ix1, ix2], onChange = vi.fn()) => {
   render(<FacilityPeersTab ixs={ixs} nets={nets} facs={facs} selected={selected} onChange={onChange} />)
   return onChange
 }
-// "In both" is also a column heading of the IX table, so look among the cards only.
-const card = (label: string) => screen.getAllByText(label).find((el) => el.className === 'card-label')!.closest('.card')!
+const card = (label: string) => screen.getByText(label, { selector: '.card-label' }).closest('.card')!
 const rowOf = (name: string | RegExp) => screen.getByRole('rowheader', { name }).closest('tr')!
 const cells = (tr: Element) => within(tr as HTMLElement).getAllByRole('cell').map((c) => c.textContent)
 const shown = () => screen.getByText(/shown$/).textContent
 
 describe('FacilityPeersTab', () => {
-  test('splits the networks into only A, both and only B', () => {
+  test('two facilities: in both, and only in each', () => {
     show([1, 2])
+    expect(card('In all 2')).toHaveTextContent(/1$/)
     expect(card('Only in A: Alpha DC')).toHaveTextContent(/2$/)
-    expect(card('In both')).toHaveTextContent(/1$/)
     expect(card('Only in B: Beta Tower')).toHaveTextContent(/1$/)
     expect(screen.getByRole('heading', { name: 'Networks (4 distinct ASNs)' })).toBeInTheDocument()
   })
 
-  test('counts each group against every selected IX, and those on none', () => {
+  test('three facilities: every exact combination counts each network once', () => {
+    show([1, 2, 4])
+    expect(card('In all 3')).toHaveTextContent(/1$/)
+    expect(card('Only in A: Alpha DC')).toHaveTextContent(/2$/)
+    expect(card('Only in C: Delta Yard')).toHaveTextContent(/1$/)
+    // 65001, 65002: Alpha · 65003: all · 65004: Beta · 65005: Delta
+    for (const label of ['Alpha DC only: 2 networks', 'All 3: 1 network', 'Beta Tower only: 1 network', 'Delta Yard only: 1 network'])
+      expect(screen.getByRole('img', { name: label })).toBeInTheDocument()
+    expect(screen.getAllByRole('img')).toHaveLength(4)
+    expect(screen.getByRole('heading', { name: 'Networks (5 distinct ASNs)' })).toBeInTheDocument()
+  })
+
+  test('counts each facility against every selected IX, and those on none', () => {
     show([1, 2])
-    expect(cells(rowOf(/IX1/))).toEqual(['1 (50.0%)', '1 (100.0%)', '0 (0.0%)'])
-    expect(cells(rowOf(/IX2/))).toEqual(['0 (0.0%)', '0 (0.0%)', '1 (100.0%)'])
-    // AS65002 is in A and on neither IX
-    expect(cells(rowOf('On none of the selected IXs'))).toEqual(['1 (50.0%)', '0 (0.0%)', '0 (0.0%)'])
+    // networks, IX1, IX2, on none
+    expect(cells(rowOf(/Alpha DC/))).toEqual(['3', '2 (66.7%)', '0 (0.0%)', '1 (33.3%)'])
+    expect(cells(rowOf(/Beta Tower/))).toEqual(['2', '1 (50.0%)', '1 (50.0%)', '0 (0.0%)'])
+    // a network in both facilities counts once here
+    expect(cells(rowOf('In any of the 2'))).toEqual(['4', '2 (50.0%)', '1 (25.0%)', '1 (25.0%)'])
   })
 
   test('lists a network that is on none of the selected IXs', () => {
@@ -71,53 +85,65 @@ describe('FacilityPeersTab', () => {
     expect(screen.getByText(/^At/)).toHaveTextContent('At A: Alpha DC · not at B: Beta Tower, IX1')
   })
 
-  test('with no IX selected the split still shows, and the IX table gives a hint instead', () => {
+  test('with no IX selected the comparison still shows, and the IX table gives a hint instead', () => {
     show([1, 2], [])
-    expect(card('In both')).toHaveTextContent(/1$/)
+    expect(card('In all 2')).toHaveTextContent(/1$/)
     expect(screen.getByText(/Select one or more IXs above/)).toBeInTheDocument()
-    expect(screen.queryByRole('rowheader', { name: 'On none of the selected IXs' })).toBeNull()
+    expect(screen.queryByRole('rowheader', { name: 'In any of the 2' })).toBeNull()
     expect(shown()).toBe('4 shown')
+  })
+
+  test('one facility: its networks against the IXs, with nothing to compare yet', () => {
+    show([2])
+    expect(screen.getByText(/Add another facility above to compare them/)).toBeInTheDocument()
+    expect(screen.queryByText('In all 1')).toBeNull()
+    expect(cells(rowOf(/Beta Tower/))).toEqual(['2', '1 (50.0%)', '1 (50.0%)', '0 (0.0%)'])
+    expect(screen.queryByRole('rowheader', { name: /In any of/ })).toBeNull()
+    expect(shown()).toBe('2 shown')
   })
 
   test('a facility no network lists compares as empty', () => {
     show([1, 3])
+    expect(card('In all 2')).toHaveTextContent(/0$/)
     expect(card('Only in A: Alpha DC')).toHaveTextContent(/3$/)
     expect(card('Only in B: Gamma Hall')).toHaveTextContent(/0$/)
-    expect(cells(rowOf(/IX1/))[2]).toBe('0 (n/a)')
+    expect(cells(rowOf(/Gamma Hall/))).toEqual(['0', '0 (n/a)', '0 (n/a)', '0 (n/a)'])
   })
 
-  test('asks for facilities until two are picked', () => {
+  test('asks for facilities when none is picked', () => {
     show([])
-    expect(screen.getByText('Search above and pick 2 facilities to compare.')).toBeInTheDocument()
+    expect(screen.getByText('Search above and pick the facilities to compare.')).toBeInTheDocument()
   })
 
-  test('search picks the next facility and leaves out the one already picked', () => {
-    const onChange = show([1])
-    expect(screen.getByText('Pick a second facility to compare.')).toBeInTheDocument()
+  test('search adds a facility after the ones picked, and leaves those out of the results', () => {
+    const onChange = show([1, 2])
     fireEvent.change(screen.getByLabelText('Search facilities'), { target: { value: 'metro' } })
     const results = screen.getByRole('list', { name: 'Facility search results' })
     expect(within(results).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/^Beta Tower.*2 networks$/),
+      expect.stringMatching(/^Delta Yard.*2 networks$/),
     ])
     fireEvent.click(within(results).getByRole('button'))
-    expect(onChange).toHaveBeenCalledWith([1, 2])
+    expect(onChange).toHaveBeenCalledWith([1, 2, 4])
   })
 
-  test('with two picked, a chip is removable and the search is replaced by a hint', () => {
-    const onChange = show([1, 2])
-    expect(screen.queryByLabelText('Search facilities')).toBeNull()
+  test('chips carry the letters in the order picked, and are removable', () => {
+    const onChange = show([4, 1, 2])
     const chips = screen.getByRole('list', { name: 'Selected facilities' })
     expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/^AAlpha DC3 networks/),
-      expect.stringMatching(/^BBeta Tower2 networks/),
+      expect.stringMatching(/^ADelta Yard2 networks/),
+      expect.stringMatching(/^BAlpha DC3 networks/),
+      expect.stringMatching(/^CBeta Tower2 networks/),
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha DC' }))
-    expect(onChange).toHaveBeenCalledWith([2])
+    expect(onChange).toHaveBeenCalledWith([4, 2])
+    fireEvent.click(screen.getByRole('button', { name: 'Clear facilities' }))
+    expect(onChange).toHaveBeenCalledWith([])
   })
 
   test('an id that is not in the data is reported, not ignored', () => {
-    show([1, 999])
+    show([1, 999, 2])
     expect(screen.getByRole('alert')).toHaveTextContent('Facility 999 is not in the PeeringDB data')
-    expect(screen.queryByText('In both')).toBeNull()
+    // no comparison until it is removed: the letters on the chips would not match the columns
+    expect(screen.queryByText('In all 2')).toBeNull()
   })
 })

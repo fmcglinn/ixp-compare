@@ -55,8 +55,8 @@ describe('App URL state', () => {
     expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).not.toContain('/data/nets.json')
   })
 
-  test('restores the two facilities, and the Facility peers tab works with no IX selected', async () => {
-    window.history.replaceState(null, '', '/?fac=7,5,7,3&tab=facpeers')
+  test('restores the facilities in order, and the Facility peers tab works with no IX selected', async () => {
+    window.history.replaceState(null, '', '/?fac=7,5,7,x&tab=facpeers')
     render(<App />)
 
     const chips = await screen.findByRole('list', { name: 'Selected facilities' })
@@ -64,7 +64,7 @@ describe('App URL state', () => {
       expect.stringContaining('Fac Seven'),
       expect.stringContaining('Fac Five'),
     ])
-    expect(screen.getByText('In both').closest('.card')).toHaveTextContent(/1$/)
+    expect(screen.getByText('In all 2').closest('.card')).toHaveTextContent(/1$/)
     await waitFor(() => expect(window.location.search).toBe('?fac=7,5&tab=facpeers'))
   })
 
@@ -73,7 +73,7 @@ describe('App URL state', () => {
     render(<App />)
     await screen.findByRole('heading', { name: /^Members/ })
     expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).not.toContain('/data/facs.json')
-    // the pair stays in the URL while another tab is open
+    // the facilities stay in the URL while another tab is open
     expect(window.location.search).toBe('?ix=26&fac=7,5&tab=overlap')
   })
 

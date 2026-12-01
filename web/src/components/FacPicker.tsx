@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react'
 import type { FacEntry } from '../data/types'
 import { facSlot, searchFacs } from '../lib/facPeers'
 import { countOf, pdbFacUrl } from '../lib/format'
-import { MAX_FACS } from '../lib/urlState'
 import { ExtLink, Stated } from './common'
 
-/** Search every PeeringDB facility and pick the two to compare. */
+/** Search every PeeringDB facility and pick the ones to compare. Each gets a letter, in the order picked. */
 export function FacPicker({
   facs,
   selected,
@@ -21,35 +20,34 @@ export function FacPicker({
     () => searchFacs(facs, query).filter((f) => !selected.includes(f.id)),
     [facs, query, selected],
   )
-  const full = selected.length >= MAX_FACS
-
   const add = (id: number) => {
-    if (!full && !selected.includes(id)) onChange([...selected, id])
+    if (!selected.includes(id)) onChange([...selected, id])
     setQuery('')
   }
 
   return (
     <div className="picker" role="group" aria-label="Facility picker">
-      {full ? (
-        <p className="note">Remove a facility to pick a different one.</p>
-      ) : (
-        <div className="picker-row">
-          <input
-            type="search"
-            className="input picker-search"
-            placeholder={`Search facility ${facSlot(selected.length)} by name, city, country or operator…`}
-            aria-label="Search facilities"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && results[0]) add(results[0].id)
-              else if (e.key === 'Escape') setQuery('')
-            }}
-          />
-        </div>
-      )}
+      <div className="picker-row">
+        <input
+          type="search"
+          className="input picker-search"
+          placeholder="Search facility by name, city, country or operator…"
+          aria-label="Search facilities"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && results[0]) add(results[0].id)
+            else if (e.key === 'Escape') setQuery('')
+          }}
+        />
+        {selected.length > 0 && (
+          <button type="button" className="btn btn-small" onClick={() => onChange([])}>
+            Clear facilities
+          </button>
+        )}
+      </div>
 
-      {!full && query.trim() !== '' && (
+      {query.trim() !== '' && (
         <ul className="results" aria-label="Facility search results">
           {results.length === 0 && <li className="muted">No facility matches “{query.trim()}”.</li>}
           {results.map((f) => (

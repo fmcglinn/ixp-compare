@@ -19,12 +19,12 @@ Pick any number of IXs, then switch between these tabs:
 - **Composition**: members broken down by what they state about themselves, such as port speed,
   traffic and network type.
 - **Facilities**: the facilities each IX lists, by operator.
-- **Facility peers**: pick any two facilities to see the networks only in one, only in the other,
-  and in both, and which of them are already members of the IXs you picked.
+- **Facility peers**: pick any number of facilities to see which networks are in each, in several
+  and in all of them, and which are already members of the IXs you picked.
 - **My ASN**: enter your ASN to see the networks you'd newly reach at each IX.
 
 The URL holds the state, so a link shares the exact view
-(`?ix=26,31,171&tab=overlap&asn=AS64496`, or `?ix=26&fac=1,34&tab=facpeers` for two facilities).
+(`?ix=26,31,171&tab=overlap&asn=AS64496`, or `?ix=26&fac=1,34&tab=facpeers` for a facility comparison).
 Every table exports to CSV.
 
 ## Data rules
