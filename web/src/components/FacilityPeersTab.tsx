@@ -165,8 +165,8 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
       ) : (
         <>
           <p className="note">
-            The networks in each facility that are not members of the IX, and that as a % of the
-            facility's networks. Select a number to list those networks below.
+            How many of each facility's networks are not members of each IX, and what share of the
+            facility's networks that is. Select a count to list those networks below.
           </p>
           <ScrollBox>
             <table className="grid fac-peers">
