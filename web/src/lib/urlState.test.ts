@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { MAX_IXS, parseUrlState, serializeUrlState } from './urlState'
+import { MAX_FACS, MAX_IXS, parseUrlState, serializeUrlState } from './urlState'
 
 describe('parseUrlState', () => {
   test('parses ix list, asn and tab', () => {
@@ -39,6 +39,12 @@ describe('parseUrlState', () => {
     expect(parseUrlState('?fac=34,1').fac).toEqual([34, 1])
     expect(parseUrlState('?fac=34,x,34,1,7').fac).toEqual([34, 1, 7])
     expect(parseUrlState('?fac=').fac).toEqual([])
+  })
+
+  test('fac keeps the first MAX_FACS ids and drops the rest', () => {
+    const ids = Array.from({ length: MAX_FACS + 10 }, (_, i) => i + 1)
+    expect(parseUrlState(`?fac=${ids.join(',')}`).fac).toEqual(ids.slice(0, MAX_FACS))
+    expect(parseUrlState(`?fac=x,1,1,${ids.join(',')}`).fac).toEqual(ids.slice(0, MAX_FACS))
   })
 
   test('invalid asn becomes null', () => {

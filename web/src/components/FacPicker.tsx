@@ -3,6 +3,7 @@ import type { FacEntry, IxDetail } from '../data/types'
 import { facMetroSuggestions, facSlot, ixFacSuggestions, searchFacs } from '../lib/facPeers'
 import { countOf, fmtInt, pdbFacUrl } from '../lib/format'
 import { reasonLabel } from '../lib/suggest'
+import { MAX_FACS } from '../lib/urlState'
 import { ExtLink, Stated } from './common'
 
 /** A collapsible list of facilities to add, each with the reason it is suggested. */
@@ -79,8 +80,9 @@ export function FacPicker({
     () => searchFacs(facs, query).filter((f) => !selected.includes(f.id)),
     [facs, query, selected],
   )
+  const full = selected.length >= MAX_FACS
   const add = (id: number) => {
-    if (!selected.includes(id)) onChange([...selected, id])
+    if (!full && !selected.includes(id)) onChange([...selected, id])
     setQuery('')
   }
 
@@ -92,6 +94,7 @@ export function FacPicker({
           className="input picker-search"
           placeholder="Search facility by name, city, country or operator…"
           aria-label="Search facilities"
+          disabled={full}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -106,7 +109,13 @@ export function FacPicker({
         )}
       </div>
 
-      {query.trim() !== '' && (
+      {full && (
+        <p className="muted small" role="status">
+          {MAX_FACS} facilities selected, the most that can be compared at once. Remove one to add another.
+        </p>
+      )}
+
+      {!full && query.trim() !== '' && (
         <ul className="results" aria-label="Facility search results">
           {results.length === 0 && <li className="muted">No facility matches “{query.trim()}”.</li>}
           {results.map((f) => (
@@ -151,7 +160,7 @@ export function FacPicker({
         label="in the same metro"
         rule="exact city + country, or a shared PeeringDB campus"
         listLabel="Facility suggestions"
-        items={metro}
+        items={full ? [] : metro}
         onAdd={add}
       />
       <SuggestionGroup
@@ -162,7 +171,7 @@ export function FacPicker({
             : `${ixNames}, as PeeringDB lists them; an IX can span several cities`
         }
         listLabel="Facilities of the selected IXs"
-        items={ofIxs}
+        items={full ? [] : ofIxs}
         onAdd={add}
       />
     </div>

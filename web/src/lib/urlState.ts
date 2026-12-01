@@ -1,7 +1,8 @@
 // URL query state: ?ix=26,31,87&fac=1,34&asn=1234&tab=overlap
 // Invalid ix and fac ids are ignored; ids are deduped keeping first-seen order.
 // ix keeps the first MAX_IXS ids; any further ids are dropped.
-// fac holds the facilities being compared, in the order picked (A, B, C, ...).
+// fac holds the facilities being compared, in the order picked (A, B, C, ...); it keeps the
+// first MAX_FACS ids in the same way.
 // tab is passed through as given (the UI decides which tabs exist).
 
 export interface UrlState {
@@ -18,6 +19,12 @@ const MAX_ASN = 4294967295
  * tab. In December 2026 the city with the most IXs in PeeringDB had 25.
  */
 export const MAX_IXS = 50
+/**
+ * The most facilities that can be compared at once. The comparison itself is quick, but each
+ * facility is a chip, a card and a table column to draw, so a link naming thousands would make
+ * the tab crawl.
+ */
+export const MAX_FACS = 50
 
 function positiveInt(raw: string, max = Number.MAX_SAFE_INTEGER): number | null {
   if (!/^\d+$/.test(raw)) return null
@@ -48,7 +55,7 @@ export function parseUrlState(search: string): UrlState {
   const params = new URLSearchParams(search)
   return {
     ix: parseIxList(params.getAll('ix')).slice(0, MAX_IXS),
-    fac: parseIxList(params.getAll('fac')),
+    fac: parseIxList(params.getAll('fac')).slice(0, MAX_FACS),
     asn: parseAsn(params.get('asn')),
     tab: params.get('tab') || null,
   }
