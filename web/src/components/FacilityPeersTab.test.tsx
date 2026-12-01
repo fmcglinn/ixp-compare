@@ -87,7 +87,7 @@ describe('FacilityPeersTab', () => {
     expect(count).toHaveAttribute('aria-pressed', 'true')
     expect(shown()).toBe('1 shown')
     expect(screen.getByRole('link', { name: 'AS65004' })).toBeInTheDocument()
-    expect(screen.getByText(/^At/)).toHaveTextContent('At Beta Tower · not at IX1')
+    expect(document.querySelector('.presence-summary')).toHaveTextContent('In Beta Tower · not at IX1')
     // another count replaces the first
     fireEvent.click(screen.getByRole('button', { name: '3: networks in Alpha DC that are not at IX2' }))
     expect(count).toHaveAttribute('aria-pressed', 'false')
@@ -174,7 +174,7 @@ describe('FacilityPeersTab', () => {
     expect(screen.getByRole('button', { name: 'Filter by IX ▾' })).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Not at IX1'))
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.getByText(/^At/)).toHaveTextContent('At Alpha DC · not at Beta Tower, IX1')
+    expect(document.querySelector('.presence-summary')).toHaveTextContent('In Alpha DC · not in Beta Tower · not at IX1')
   })
 
   test('"All" ticks a whole column of its own menu, and shows when only some are ticked', () => {

@@ -377,22 +377,22 @@ function PresenceSummary({
   onClear: () => void
 }) {
   if (!filter.at.size && !filter.notAt.size) return null
-  const names = (set: ReadonlySet<string>) =>
-    targets.filter((t) => set.has(t.key)).map((t) => t.name).join(', ')
-  const mixed = targets.some((t) => t.kind === 'set')
+  // Worded per kind, as the menus are: a network is in a facility, and a member at an IX.
+  const words = { set: { at: 'in', notAt: 'not in' }, ix: { at: 'member at', notAt: 'not at' } } as const
+  const parts = (['at', 'notAt'] as const).flatMap((which) =>
+    (['set', 'ix'] as const).flatMap((kind) => {
+      const ts = targets.filter((t) => t.kind === kind && filter[which].has(t.key))
+      return ts.length ? [{ key: `${which}-${kind}`, words: words[kind][which], names: ts.map((t) => t.name).join(', ') }] : []
+    }),
+  )
   return (
     <p className="small presence-summary">
-      {filter.at.size > 0 && (
-        <>
-          {mixed ? 'At' : 'Member at'} <strong>{names(filter.at)}</strong>
-        </>
-      )}
-      {filter.at.size > 0 && filter.notAt.size > 0 && ' · '}
-      {filter.notAt.size > 0 && (
-        <>
-          not at <strong>{names(filter.notAt)}</strong>
-        </>
-      )}{' '}
+      {parts.map((p, i) => (
+        <span key={p.key}>
+          {i > 0 && ' · '}
+          {i === 0 ? p.words[0].toUpperCase() + p.words.slice(1) : p.words} <strong>{p.names}</strong>
+        </span>
+      ))}{' '}
       <button type="button" className="btn-link small" onClick={onClear}>
         Clear
       </button>
