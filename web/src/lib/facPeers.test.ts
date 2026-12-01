@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { facOverlap, facSlot, ixCounts, searchFacs } from './facPeers'
+import { facOverlap, facSlot, ixGaps, searchFacs } from './facPeers'
 import { makeFac, makeIx, port } from './testFixtures'
 
 // Facility 1: AS1, AS2, AS3, AS4      Facility 2: AS3, AS4, AS5      Facility 3: AS4, AS6
@@ -54,26 +54,29 @@ describe('facOverlap', () => {
   })
 })
 
-describe('ixCounts', () => {
-  test('members of each IX among the networks, as a count and a %', () => {
-    const c = ixCounts(facA.asns, [ix10, ix20])
-    expect(c.total).toBe(4)
-    expect(c.perIx).toEqual([
-      { count: 2, pct: 50 }, // AS1 and AS3; AS3 has two ports but is one network
-      { count: 1, pct: 25 }, // AS4
+describe('ixGaps', () => {
+  test('networks that are not members of each IX, as a count and a %', () => {
+    const g = ixGaps(facA.asns, [ix10, ix20])
+    expect(g.total).toBe(4)
+    expect(g.notAt).toEqual([
+      { count: 2, pct: 50 }, // AS2, AS4; AS3 has two ports on IX 10 but is one network
+      { count: 3, pct: 75 }, // AS1, AS2, AS3
     ])
   })
 
-  test('on none: networks that are members of no given IX', () => {
-    expect(ixCounts(facA.asns, [ix10, ix20]).onNone).toEqual({ count: 1, pct: 25 }) // AS2
+  test('not at any: networks that are members of none of the IXs', () => {
+    expect(ixGaps(facA.asns, [ix10, ix20]).notAtAny).toEqual({ count: 1, pct: 25 }) // AS2
+    // with one IX it is the same as that IX's figure
+    const one = ixGaps(facA.asns, [ix10])
+    expect(one.notAtAny).toEqual(one.notAt[0])
   })
 
   test('no IX given: nothing to say about IX membership', () => {
-    expect(ixCounts(facA.asns, [])).toEqual({ total: 4, perIx: [], onNone: null })
+    expect(ixGaps(facA.asns, [])).toEqual({ total: 4, notAt: [], notAtAny: null })
   })
 
   test('no networks: a count of 0 with no percentage', () => {
-    expect(ixCounts([], [ix10])).toEqual({ total: 0, perIx: [{ count: 0, pct: null }], onNone: { count: 0, pct: null } })
+    expect(ixGaps([], [ix10])).toEqual({ total: 0, notAt: [{ count: 0, pct: null }], notAtAny: { count: 0, pct: null } })
   })
 })
 

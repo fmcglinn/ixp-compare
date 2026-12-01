@@ -54,13 +54,55 @@ describe('FacilityPeersTab', () => {
     expect(screen.getByRole('heading', { name: 'Networks (5 distinct ASNs)' })).toBeInTheDocument()
   })
 
-  test('counts each facility against every selected IX, and those on none', () => {
+  test('each facility keeps its own row: its networks not at each selected IX, and at none', () => {
     show([1, 2])
-    // networks, IX1, IX2, on none
-    expect(cells(rowOf(/Alpha DC/))).toEqual(['3', '2 (66.7%)', '0 (0.0%)', '1 (33.3%)'])
+    expect(screen.getAllByRole('columnheader').slice(0, 5).map((h) => h.textContent)).toEqual([
+      'Facility', 'Networks', '1Not at IX1', '2Not at IX2', 'Not at any of them',
+    ])
+    // networks, not at IX1, not at IX2, not at any
+    expect(cells(rowOf(/Alpha DC/))).toEqual(['3', '1 (33.3%)', '3 (100.0%)', '1 (33.3%)'])
     expect(cells(rowOf(/Beta Tower/))).toEqual(['2', '1 (50.0%)', '1 (50.0%)', '0 (0.0%)'])
     // a network in both facilities counts once here
-    expect(cells(rowOf('In any of the 2'))).toEqual(['4', '2 (50.0%)', '1 (25.0%)', '1 (25.0%)'])
+    expect(cells(rowOf('In any of the 2'))).toEqual(['4', '2 (50.0%)', '3 (75.0%)', '1 (25.0%)'])
+  })
+
+  test('with one IX there is no separate "not at any" column', () => {
+    show([1, 2], [ix1])
+    expect(screen.queryByRole('columnheader', { name: 'Not at any of them' })).toBeNull()
+    expect(cells(rowOf(/Alpha DC/))).toEqual(['3', '1 (33.3%)'])
+  })
+
+  test('selecting a count lists exactly those networks below; selecting it again shows them all', () => {
+    show([1, 2])
+    const count = screen.getByRole('button', { name: '1: networks in Beta Tower that are not at IX1' })
+    expect(count).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(count)
+    expect(count).toHaveAttribute('aria-pressed', 'true')
+    expect(shown()).toBe('1 shown')
+    expect(screen.getByRole('link', { name: 'AS65004' })).toBeInTheDocument()
+    expect(screen.getByText(/^At/)).toHaveTextContent('At B: Beta Tower · not at IX1')
+    // another count replaces the first
+    fireEvent.click(screen.getByRole('button', { name: '3: networks in Alpha DC that are not at IX2' }))
+    expect(count).toHaveAttribute('aria-pressed', 'false')
+    expect(shown()).toBe('3 shown')
+    fireEvent.click(screen.getByRole('button', { name: '3: networks in Alpha DC that are not at IX2' }))
+    expect(shown()).toBe('4 shown')
+  })
+
+  test('the "any facility" and "not at any" counts list across facilities and IXs', () => {
+    show([1, 2])
+    fireEvent.click(screen.getByRole('button', { name: '3: networks in any of the 2 facilities that are not at IX2' }))
+    expect(shown()).toBe('3 shown') // 65001, 65002, 65003
+    fireEvent.click(screen.getByRole('button', { name: '1: networks in Alpha DC that are at none of the selected IXs' }))
+    expect(shown()).toBe('1 shown')
+    expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
+    // the filter menu shows the same ticks, and can change them
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by facility or IX (3) ▾' }))
+    expect(screen.getByLabelText('In A: Alpha DC')).toBeChecked()
+    expect(screen.getByLabelText('Not at IX1')).toBeChecked()
+    fireEvent.click(screen.getByLabelText('Not at IX1'))
+    // now: in Alpha DC and not at IX2, which has none of its three networks
+    expect(shown()).toBe('3 shown')
   })
 
   test('lists a network that is on none of the selected IXs', () => {

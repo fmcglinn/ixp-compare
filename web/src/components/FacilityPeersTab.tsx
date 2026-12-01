@@ -1,26 +1,53 @@
-// The networks in the picked facilities, compared with each other, and which of them are already
+// The networks in the picked facilities, compared with each other, and which of them are not yet
 // members of the selected IXs. "In a facility" means PeeringDB has a netfac for that network
 // and facility.
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Resource } from '../data/load'
 import type { FacEntry, IxDetail, NetsFile } from '../data/types'
 import type { CsvCell } from '../lib/csv'
-import { facOverlap, facSlot, ixCounts, type IxCounts, type Share } from '../lib/facPeers'
+import { facOverlap, facSlot, ixGaps, type IxGaps, type Share } from '../lib/facPeers'
 import { fmtInt, fmtPct, pdbFacUrl } from '../lib/format'
 import { useIxOrdinal } from '../lib/ixOrderContext'
-import { presenceRowsFor } from '../lib/overlap'
+import { ixFilterKey, NO_PRESENCE_FILTER, presenceRowsFor, setFilterKey, type PresenceFilter } from '../lib/overlap'
 import { CsvButton, ErrorBox, ExtLink, IxHead, IxLink, ScrollBox, SectionHead } from './common'
 import { FacPicker } from './FacPicker'
 import { PresenceTable, type AsnSet } from './PresenceTable'
 import { UpsetPlot } from './UpsetPlot'
 
-function ShareCell({ s }: { s: Share }) {
+/** A count that lists its networks in the table below when pressed. */
+function GapCell({
+  s,
+  label,
+  pressed,
+  onPress,
+}: {
+  s: Share
+  /** What the count is of, for the button's accessible name and tooltip. */
+  label: string
+  pressed: boolean
+  onPress: () => void
+}) {
   return (
-    <td className="num">
-      {fmtInt(s.count)} <span className="muted">({fmtPct(s.pct)})</span>
+    <td className={pressed ? 'num gap-on' : 'num'}>
+      <button
+        type="button"
+        className="btn-link num"
+        aria-pressed={pressed}
+        aria-label={`${fmtInt(s.count)}: ${label}`}
+        title={pressed ? 'Listed below. Select again to show every network.' : `List them below: ${label}`}
+        onClick={onPress}
+      >
+        {fmtInt(s.count)}
+      </button>{' '}
+      <span className="muted">({fmtPct(s.pct)})</span>
     </td>
   )
 }
+
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((k) => b.has(k))
+
+/** The key of a facility's column in the network table, and so of its filter row. */
+const facSetKey = (f: FacEntry) => `fac-${f.id}`
 
 const csvShare = (s: Share): CsvCell[] => [s.count, s.pct === null ? 'n/a' : s.pct.toFixed(1)]
 
@@ -32,7 +59,7 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
     () =>
       facs.map((f, i) => ({
         // Keyed by facility, so a filter tick does not carry over to a facility picked later.
-        key: `fac-${f.id}`,
+        key: facSetKey(f),
         label: facSlot(i),
         name: `${facSlot(i)}: ${f.name}`,
         asns: new Set(f.asns),
@@ -41,14 +68,30 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
   )
   // One line per facility, then one for the networks in any of them.
   const byIx = useMemo(() => {
-    const lines: { key: string; fac: FacEntry | null; counts: IxCounts }[] = facs.map((f) => ({
+    const lines: { key: string; fac: FacEntry | null; gaps: IxGaps }[] = facs.map((f) => ({
       key: String(f.id),
       fac: f,
-      counts: ixCounts(f.asns, ixs),
+      gaps: ixGaps(f.asns, ixs),
     }))
-    if (facs.length > 1) lines.push({ key: 'any', fac: null, counts: ixCounts(overlap.union, ixs) })
+    if (facs.length > 1) lines.push({ key: 'any', fac: null, gaps: ixGaps(overlap.union, ixs) })
     return lines
   }, [facs, ixs, overlap])
+
+  // The network table's filter is held here, so a count in the IX table can set it.
+  const [filter, setFilter] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
+  const listRef = useRef<HTMLDivElement>(null)
+  /** The filter for "in this facility (any of them when null), and at none of these IXs". */
+  const gapFilter = (fac: FacEntry | null, ixIds: number[]): PresenceFilter => ({
+    at: new Set(fac ? [setFilterKey(facSetKey(fac))] : []),
+    notAt: new Set(ixIds.map(ixFilterKey)),
+  })
+  const isShown = (f: PresenceFilter) => sameSet(f.at, filter.at) && sameSet(f.notAt, filter.notAt)
+  const press = (f: PresenceFilter) => {
+    if (isShown(f)) return setFilter(NO_PRESENCE_FILTER)
+    setFilter(f)
+    listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
+  const allIxIds = ixs.map((ix) => ix.id)
   const anyLabel = `In any of the ${facs.length}`
   const csvKind = `facility-peers_fac-${facs.map((f) => f.id).join('-')}`
 
@@ -89,38 +132,40 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
         </>
       )}
 
-      <SectionHead title="Already on the selected IXs">
+      <SectionHead title="Not at the selected IXs">
         {ixs.length > 0 && (
           <CsvButton
-            kind={`${csvKind}_by-ix`}
-            ixIds={ixs.map((ix) => ix.id)}
+            kind={`${csvKind}_not-at-ix`}
+            ixIds={allIxIds}
             headers={[
               'Facility id',
               'Facility',
               'Networks',
-              ...ixs.flatMap((ix) => [`${ix.name} members`, `${ix.name} % of networks`]),
-              'On none',
-              'On none % of networks',
+              ...ixs.flatMap((ix) => [`Not at ${ix.name}`, `Not at ${ix.name} % of networks`]),
+              'Not at any of them',
+              'Not at any of them % of networks',
             ]}
             rows={() =>
-              byIx.map(({ fac, counts }) => [
+              byIx.map(({ fac, gaps }) => [
                 fac?.id ?? null,
                 fac?.name ?? anyLabel,
-                counts.total,
-                ...counts.perIx.flatMap(csvShare),
-                ...csvShare(counts.onNone!),
+                gaps.total,
+                ...gaps.notAt.flatMap(csvShare),
+                ...csvShare(gaps.notAtAny!),
               ])
             }
           />
         )}
       </SectionHead>
       {ixs.length === 0 ? (
-        <p className="note">Select one or more IXs above to see which of these networks are already members.</p>
+        <p className="note">
+          Select one or more IXs above to see which networks in each facility are not members.
+        </p>
       ) : (
         <>
           <p className="note">
-            The facility's networks that are members of each IX, and that as a % of its networks. A
-            network on several of the IXs counts under each.
+            The networks in each facility that are not members of the IX, and that as a % of the
+            facility's networks. Select a number to list those networks below.
           </p>
           <ScrollBox>
             <table className="grid fac-peers">
@@ -133,50 +178,75 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
                   {ixs.map((ix) => (
                     <th key={ix.id} scope="col" className="num">
                       <IxHead name={ix.name} ordinal={ordOf(ix.id)}>
-                        <IxLink id={ix.id}>{ix.name}</IxLink>
+                        Not at <IxLink id={ix.id}>{ix.name}</IxLink>
                       </IxHead>
                     </th>
                   ))}
-                  <th scope="col" className="num">
-                    On none of them
-                  </th>
+                  {ixs.length > 1 && (
+                    <th scope="col" className="num">
+                      Not at any of them
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {byIx.map(({ key, fac, counts }, i) => (
-                  <tr key={key}>
-                    <th scope="row">
-                      {fac ? (
-                        <>
-                          <span className="fac-slot">{facSlot(i)}</span>{' '}
-                          <ExtLink href={pdbFacUrl(fac.id)}>{fac.name}</ExtLink>
-                        </>
-                      ) : (
-                        anyLabel
+                {byIx.map(({ key, fac, gaps }, i) => {
+                  const where = fac ? `in ${fac.name}` : `in any of the ${facs.length} facilities`
+                  return (
+                    <tr key={key}>
+                      <th scope="row">
+                        {fac ? (
+                          <>
+                            <span className="fac-slot">{facSlot(i)}</span>{' '}
+                            <ExtLink href={pdbFacUrl(fac.id)}>{fac.name}</ExtLink>
+                          </>
+                        ) : (
+                          anyLabel
+                        )}
+                      </th>
+                      <td className="num">{fmtInt(gaps.total)}</td>
+                      {gaps.notAt.map((s, j) => {
+                        const f = gapFilter(fac, [ixs[j].id])
+                        return (
+                          <GapCell
+                            key={ixs[j].id}
+                            s={s}
+                            label={`networks ${where} that are not at ${ixs[j].name}`}
+                            pressed={isShown(f)}
+                            onPress={() => press(f)}
+                          />
+                        )
+                      })}
+                      {ixs.length > 1 && (
+                        <GapCell
+                          s={gaps.notAtAny!}
+                          label={`networks ${where} that are at none of the selected IXs`}
+                          pressed={isShown(gapFilter(fac, allIxIds))}
+                          onPress={() => press(gapFilter(fac, allIxIds))}
+                        />
                       )}
-                    </th>
-                    <td className="num">{fmtInt(counts.total)}</td>
-                    {counts.perIx.map((s, j) => (
-                      <ShareCell key={ixs[j].id} s={s} />
-                    ))}
-                    <ShareCell s={counts.onNone!} />
-                  </tr>
-                ))}
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </ScrollBox>
         </>
       )}
 
-      <PresenceTable
-        ixs={ixs}
-        rows={rows}
-        nets={nets}
-        sets={sets}
-        title={`Networks (${fmtInt(rows.length)} distinct ASNs)`}
-        csvKind={csvKind}
-        filterLabel="Filter by facility or IX"
-      />
+      <div ref={listRef} className="scroll-target">
+        <PresenceTable
+          ixs={ixs}
+          rows={rows}
+          nets={nets}
+          sets={sets}
+          title={`Networks (${fmtInt(rows.length)} distinct ASNs)`}
+          csvKind={csvKind}
+          filterLabel="Filter by facility or IX"
+          filter={filter}
+          onFilterChange={setFilter}
+        />
+      </div>
     </>
   )
 }

@@ -20,7 +20,7 @@ Pick any number of IXs, then switch between these tabs:
   traffic and network type.
 - **Facilities**: the facilities each IX lists, by operator.
 - **Facility peers**: pick any number of facilities to see which networks are in each, in several
-  and in all of them, and which are already members of the IXs you picked.
+  and in all of them, and which networks in each facility are not yet at the IXs you picked.
 - **My ASN**: enter your ASN to see the networks you'd newly reach at each IX.
 
 The URL holds the state, so a link shares the exact view

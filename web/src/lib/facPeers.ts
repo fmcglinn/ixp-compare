@@ -55,17 +55,17 @@ export interface Share {
   pct: number | null
 }
 
-export interface IxCounts {
+export interface IxGaps {
   /** Distinct networks counted. */
   total: number
-  /** One entry per IX, in the order given: how many of the networks are members. */
-  perIx: Share[]
+  /** One entry per IX, in the order given: how many of the networks are not members of it. */
+  notAt: Share[]
   /** Networks that are members of none of the IXs. Null when no IX is given. */
-  onNone: Share | null
+  notAtAny: Share | null
 }
 
-/** How many of these networks are members of each IX, and of none of them. */
-export function ixCounts(asns: number[], ixs: IxDetail[]): IxCounts {
+/** How many of these networks are missing from each IX, and from all of them. */
+export function ixGaps(asns: number[], ixs: IxDetail[]): IxGaps {
   const nets = [...new Set(asns)]
   const members = ixs.map(distinctAsns)
   const share = (test: (asn: number) => boolean): Share => {
@@ -74,8 +74,8 @@ export function ixCounts(asns: number[], ixs: IxDetail[]): IxCounts {
   }
   return {
     total: nets.length,
-    perIx: members.map((m) => share((asn) => m.has(asn))),
-    onNone: ixs.length === 0 ? null : share((asn) => !members.some((m) => m.has(asn))),
+    notAt: members.map((m) => share((asn) => !m.has(asn))),
+    notAtAny: ixs.length === 0 ? null : share((asn) => !members.some((m) => m.has(asn))),
   }
 }
 

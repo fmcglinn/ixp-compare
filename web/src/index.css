@@ -1190,6 +1190,14 @@ table.fac.fac-shared th:nth-child(4) { width: 20%; }
 .members .dot-col {
   text-align: center;
 }
+/* Facility peers: the count whose networks are listed in the table below. */
+/* Three elements in the selector, so it also holds while the row is hovered. */
+table.fac-peers tbody td.gap-on {
+  background: var(--highlight);
+}
+.fac-peers td.gap-on .btn-link {
+  font-weight: 700;
+}
 /* Facility peers: the A / B letter that ties a chip to its table column. */
 .fac-slot {
   font-weight: 700;
