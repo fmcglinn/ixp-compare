@@ -146,7 +146,7 @@ describe('FacilityPeersTab', () => {
     show([1, 2])
     const table = screen.getByRole('heading', { name: /^Networks/ }).closest('section')!.querySelector('table')!
     const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)
-    expect(heads).toEqual(['ASN', 'Name', 'AAlpha DC', 'BBeta Tower', 'On IXs'])
+    expect(heads).toEqual(['ASN', 'Name', 'AAlpha DC', 'BBeta Tower', 'At IXs'])
     expect(within(table).getByText('Alpha DC')).toHaveAttribute('title', 'Alpha DC')
     expect(screen.queryByText(/Type and policy/)).toBeNull()
   })

@@ -95,7 +95,7 @@ function buildColumns(
 ): ColumnDef<typeof features, PresenceData, any>[] {
   const present = helper.accessor('presentCount', {
     // Next to set columns, "Present" alone would not say it counts IXs.
-    header: sets.length > 0 ? 'On IXs' : 'Present',
+    header: sets.length > 0 ? 'At IXs' : 'Present',
     sortDescFirst: true,
     cell: (c) => `${c.getValue()}/${ixs.length}`,
     meta: { numeric: true },
@@ -575,7 +575,7 @@ export function PresenceTable({
           type="search"
           className="input"
           placeholder="Filter by ASN or name…"
-          aria-label="Filter members by ASN or name"
+          aria-label={`Filter ${sets.length > 0 ? 'networks' : 'members'} by ASN or name`}
           value={text}
           onChange={(e) => {
             setText(e.target.value)
