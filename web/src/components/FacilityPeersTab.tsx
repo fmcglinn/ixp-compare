@@ -243,6 +243,7 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
           title={`Networks (${fmtInt(rows.length)} distinct ASNs)`}
           csvKind={csvKind}
           setNoun="Facility"
+          setNounPlural="Facilities"
           filter={filter}
           onFilterChange={setFilter}
           netDetails={false}

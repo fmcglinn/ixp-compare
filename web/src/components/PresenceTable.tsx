@@ -208,14 +208,44 @@ function applyFilters(data: PresenceData[], text: string, f: PresenceFilter, tar
 const tickLabel = (t: Target, which: 'at' | 'notAt') =>
   t.kind === 'ix' ? (which === 'at' ? 'Member at' : 'Not at') : which === 'at' ? 'In' : 'Not in'
 
+/** A checkbox that can also show "some ticked", which has no HTML attribute. */
+function TriCheckbox({
+  checked,
+  mixed,
+  label,
+  onChange,
+}: {
+  checked: boolean
+  mixed: boolean
+  label: string
+  onChange: (checked: boolean) => void
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = mixed
+  }, [mixed])
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      aria-label={label}
+      aria-checked={mixed ? 'mixed' : checked}
+      checked={checked}
+      onChange={(e) => onChange(e.target.checked)}
+    />
+  )
+}
+
 /** One menu per kind of target: the IXs, or the extra sets. Its count and Clear cover only its own. */
 function PresenceFilterMenu({
   menuId,
   targets,
   label,
   noun,
+  nounPlural,
   filter,
   onToggle,
+  onSetAll,
   onClear,
 }: {
   menuId: string
@@ -223,8 +253,11 @@ function PresenceFilterMenu({
   label: string
   /** Heading of the first column: what each row is. */
   noun: string
+  nounPlural: string
   filter: PresenceFilter
   onToggle: (which: 'at' | 'notAt', key: string, checked: boolean) => void
+  /** Tick (or untick) one column for every row of this menu. */
+  onSetAll: (which: 'at' | 'notAt', keys: string[], checked: boolean) => void
   onClear: (keys: string[]) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -246,6 +279,10 @@ function PresenceFilterMenu({
   }, [open])
   const active = targets.filter((t) => filter.at.has(t.key) || filter.notAt.has(t.key)).length
   const kind = targets[0]?.kind ?? 'ix'
+  const colLabel = (which: 'at' | 'notAt') =>
+    kind === 'ix' ? (which === 'at' ? 'Member at' : 'Not at') : which === 'at' ? 'In' : 'Not in'
+  const keys = targets.map((t) => t.key)
+  const tickedIn = (which: 'at' | 'notAt') => keys.filter((k) => filter[which].has(k)).length
   return (
     <div className="popover-wrap" ref={ref}>
       <button
@@ -263,11 +300,27 @@ function PresenceFilterMenu({
             <thead>
               <tr>
                 <th scope="col">{noun}</th>
-                <th scope="col">{kind === 'ix' ? 'Member at' : 'In'}</th>
-                <th scope="col">{kind === 'ix' ? 'Not at' : 'Not in'}</th>
+                <th scope="col">{colLabel('at')}</th>
+                <th scope="col">{colLabel('notAt')}</th>
               </tr>
             </thead>
             <tbody>
+              <tr className="presence-all">
+                <th scope="row">All</th>
+                {(['at', 'notAt'] as const).map((which) => {
+                  const n = tickedIn(which)
+                  return (
+                    <td key={which}>
+                      <TriCheckbox
+                        label={`All ${nounPlural}: ${colLabel(which)}`}
+                        checked={n === keys.length}
+                        mixed={n > 0 && n < keys.length}
+                        onChange={(checked) => onSetAll(which, keys, checked)}
+                      />
+                    </td>
+                  )
+                })}
+              </tr>
               {targets.map((t) => (
                 <tr key={t.key}>
                   <th scope="row" title={t.name}>
@@ -363,6 +416,7 @@ export function PresenceTable({
   title,
   csvKind = 'presence',
   setNoun = 'Set',
+  setNounPlural = `${setNoun}s`,
   filter: givenFilter,
   onFilterChange,
   netDetails = true,
@@ -378,6 +432,7 @@ export function PresenceTable({
   csvKind?: string
   /** What each extra set is, as the heading of its filter menu ("Filter by <noun>"). */
   setNoun?: string
+  setNounPlural?: string
   /** Give both to set the presence filter from outside the table; otherwise it keeps its own. */
   filter?: PresenceFilter
   onFilterChange?: (f: PresenceFilter) => void
@@ -441,6 +496,18 @@ export function PresenceTable({
     onSelChange({ at, notAt })
   }
   const clearPresence = () => onSelChange(NO_PRESENCE_FILTER)
+  const setAll = (which: 'at' | 'notAt', keys: string[], checked: boolean) => {
+    const at = new Set(filter.at)
+    const notAt = new Set(filter.notAt)
+    const [mine, other] = which === 'at' ? [at, notAt] : [notAt, at]
+    for (const k of keys) {
+      if (checked) {
+        mine.add(k)
+        other.delete(k)
+      } else mine.delete(k)
+    }
+    onSelChange({ at, notAt })
+  }
   const clearKeys = (keys: string[]) => {
     const drop = new Set(keys)
     onSelChange({
@@ -514,8 +581,10 @@ export function PresenceTable({
             targets={setTargets}
             label={`Filter by ${setNoun.toLowerCase()}`}
             noun={setNoun}
+            nounPlural={setNounPlural.toLowerCase()}
             filter={filter}
             onToggle={toggle}
+            onSetAll={setAll}
             onClear={clearKeys}
           />
         )}
@@ -526,8 +595,10 @@ export function PresenceTable({
             targets={ixTargets}
             label="Filter by IX"
             noun="IX"
+            nounPlural="IXs"
             filter={filter}
             onToggle={toggle}
+            onSetAll={setAll}
             onClear={clearKeys}
           />
         )}

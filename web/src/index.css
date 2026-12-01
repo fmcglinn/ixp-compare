@@ -593,6 +593,13 @@ th.num {
 .presence-grid thead th:first-child {
   text-align: left;
 }
+/* The "All" row: set apart from the rows it ticks. */
+.presence-grid tr.presence-all > * {
+  border-bottom: 1px solid var(--border);
+}
+.presence-grid tr.presence-all th[scope='row'] {
+  font-weight: 600;
+}
 .popover-foot {
   display: flex;
   justify-content: space-between;

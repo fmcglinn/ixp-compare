@@ -155,14 +155,14 @@ describe('FacilityPeersTab', () => {
     // facilities and IXs have a menu each, and only their own rows
     fireEvent.click(screen.getByRole('button', { name: 'Filter by facility ▾' }))
     const facMenu = screen.getByRole('group', { name: 'Filter by facility' })
-    expect(within(facMenu).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['Alpha DC', 'Beta Tower'])
+    expect(within(facMenu).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['All', 'Alpha DC', 'Beta Tower'])
     fireEvent.click(screen.getByLabelText('In Alpha DC'))
     expect(shown()).toBe('3 shown')
     fireEvent.click(screen.getByLabelText('Not in Beta Tower'))
     expect(shown()).toBe('2 shown') // 65001, 65002
     fireEvent.click(screen.getByRole('button', { name: 'Filter by IX ▾' }))
     const ixMenu = screen.getByRole('group', { name: 'Filter by IX' })
-    expect(within(ixMenu).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['IX1', 'IX2'])
+    expect(within(ixMenu).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['All', 'IX1', 'IX2'])
     fireEvent.click(screen.getByLabelText('Not at IX1'))
     expect(shown()).toBe('1 shown')
     expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
@@ -174,6 +174,38 @@ describe('FacilityPeersTab', () => {
     fireEvent.click(screen.getByLabelText('Not at IX1'))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByText(/^At/)).toHaveTextContent('At Alpha DC · not at Beta Tower, IX1')
+  })
+
+  test('"All" ticks a whole column of its own menu, and shows when only some are ticked', () => {
+    show([1, 2, 4])
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by IX ▾' }))
+    const notAtAll = screen.getByLabelText('All IXs: Not at')
+    fireEvent.click(notAtAll)
+    expect(screen.getByLabelText('Not at IX1')).toBeChecked()
+    expect(screen.getByLabelText('Not at IX2')).toBeChecked()
+    expect(shown()).toBe('2 shown') // 65002, 65005: on neither IX
+    expect(screen.getByRole('button', { name: 'Filter by IX (2) ▾' })).toBeInTheDocument()
+    // "Member at" for all replaces "Not at"
+    fireEvent.click(screen.getByLabelText('All IXs: Member at'))
+    expect(screen.getByLabelText('Not at IX1')).not.toBeChecked()
+    expect(notAtAll).not.toBeChecked()
+    expect(shown()).toBe('0 shown')
+    // one unticked: "All" shows as partly ticked
+    fireEvent.click(screen.getByLabelText('Member at IX2'))
+    const atAll = screen.getByLabelText('All IXs: Member at') as HTMLInputElement
+    expect(atAll.indeterminate).toBe(true)
+    expect(atAll).toHaveAttribute('aria-checked', 'mixed')
+    fireEvent.click(atAll) // ticks the rest
+    expect(screen.getByLabelText('Member at IX2')).toBeChecked()
+    fireEvent.click(atAll) // and unticks all
+    expect(shown()).toBe('5 shown')
+
+    // the facility menu's "All" covers only facilities
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by facility ▾' }))
+    fireEvent.click(screen.getByLabelText('All facilities: In'))
+    expect(shown()).toBe('1 shown') // 65003, in all three
+    expect(screen.getByRole('button', { name: 'Filter by facility (3) ▾' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter by IX ▾' })).toBeInTheDocument()
   })
 
   test('the IX menu shows with a single IX; the facility menu needs two facilities', () => {
