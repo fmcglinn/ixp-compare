@@ -107,13 +107,18 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
           <SectionHead title="Summary" />
           <div className="cards">
             <div className="card">
+              <div className="card-label">{anyLabel}</div>
+              <div className="card-value num">{fmtInt(overlap.union.length)}</div>
+            </div>
+            <div className="card">
               <div className="card-label">In all {facs.length}</div>
               <div className="card-value num">{fmtInt(overlap.inAll.length)}</div>
             </div>
             {facs.map((f, i) => (
               <div className="card" key={f.id}>
-                <div className="card-label">
-                  Only in {facSlot(i)}: {f.name}
+                <div className="card-label">Only in {facSlot(i)}</div>
+                <div className="card-sub" title={f.name}>
+                  {f.name}
                 </div>
                 <div className="card-value num">{fmtInt(overlap.onlyIn.get(f.id)?.length ?? 0)}</div>
               </div>

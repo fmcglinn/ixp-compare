@@ -835,6 +835,14 @@ ul.plain.inline {
   font-size: 0.85em;
   overflow-wrap: anywhere;
 }
+/* A second label line, such as the facility a lettered card is about. */
+.card-sub {
+  color: var(--muted);
+  font-size: 0.85em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .card-value {
   font-size: 1.3rem;
   font-weight: 600;

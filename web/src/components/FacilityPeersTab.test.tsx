@@ -37,17 +37,18 @@ const shown = () => screen.getByText(/shown$/).textContent
 describe('FacilityPeersTab', () => {
   test('two facilities: in both, and only in each', () => {
     show([1, 2])
+    expect(card('In any of the 2')).toHaveTextContent(/4$/)
     expect(card('In all 2')).toHaveTextContent(/1$/)
-    expect(card('Only in A: Alpha DC')).toHaveTextContent(/2$/)
-    expect(card('Only in B: Beta Tower')).toHaveTextContent(/1$/)
+    expect(card('Only in A')).toHaveTextContent(/Alpha DC2$/)
+    expect(card('Only in B')).toHaveTextContent(/Beta Tower1$/)
     expect(screen.getByRole('heading', { name: 'Networks (4 distinct ASNs)' })).toBeInTheDocument()
   })
 
   test('three facilities: every exact combination counts each network once', () => {
     show([1, 2, 4])
     expect(card('In all 3')).toHaveTextContent(/1$/)
-    expect(card('Only in A: Alpha DC')).toHaveTextContent(/2$/)
-    expect(card('Only in C: Delta Yard')).toHaveTextContent(/1$/)
+    expect(card('Only in A')).toHaveTextContent(/Alpha DC2$/)
+    expect(card('Only in C')).toHaveTextContent(/Delta Yard1$/)
     // 65001, 65002: Alpha · 65003: all · 65004: Beta · 65005: Delta
     for (const label of ['Alpha DC only: 2 networks', 'All 3: 1 network', 'Beta Tower only: 1 network', 'Delta Yard only: 1 network'])
       expect(screen.getByRole('img', { name: label })).toBeInTheDocument()
@@ -235,8 +236,8 @@ describe('FacilityPeersTab', () => {
   test('a facility no network lists compares as empty', () => {
     show([1, 3])
     expect(card('In all 2')).toHaveTextContent(/0$/)
-    expect(card('Only in A: Alpha DC')).toHaveTextContent(/3$/)
-    expect(card('Only in B: Gamma Hall')).toHaveTextContent(/0$/)
+    expect(card('Only in A')).toHaveTextContent(/Alpha DC3$/)
+    expect(card('Only in B')).toHaveTextContent(/Gamma Hall0$/)
     expect(cells(rowOf(/Gamma Hall/))).toEqual(['0', '0 (n/a)', '0 (n/a)', '0 (n/a)'])
   })
 
