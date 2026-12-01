@@ -136,7 +136,13 @@ function buildColumns(
         sortDescFirst: true,
         cell: (c) => (
           <>
-            <span className={c.getValue() ? 'ix-dot set-dot' : 'ix-dot empty'} />
+            {set.mark !== undefined ? (
+              <span className={c.getValue() ? 'fac-slot' : 'fac-slot empty'} aria-hidden="true">
+                {c.getValue() ? set.mark : ''}
+              </span>
+            ) : (
+              <span className={c.getValue() ? 'ix-dot set-dot' : 'ix-dot empty'} />
+            )}
             <span className="sr-only">{c.getValue() ? 'Yes' : 'No'}</span>
           </>
         ),

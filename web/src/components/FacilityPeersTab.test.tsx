@@ -29,9 +29,16 @@ const show = (selected: number[], ixs = [ix1, ix2], onChange = vi.fn()) => {
   render(<FacilityPeersTab ixs={ixs} nets={nets} facs={facs} selected={selected} onChange={onChange} />)
   return onChange
 }
-const card = (label: string) => screen.getByText(label, { selector: '.card-label' }).closest('.card')!
+const card = (label: string) =>
+  [...document.querySelectorAll('.card-label')].find((l) => l.textContent === label)!.closest('.card')!
 const rowOf = (name: string | RegExp) => screen.getByRole('rowheader', { name }).closest('tr')!
-const cells = (tr: Element) => within(tr as HTMLElement).getAllByRole('cell').map((c) => c.textContent)
+/** A cell's text as a screen reader gets it: a facility cell's letter badge is hidden from it. */
+const spoken = (el: Element) => {
+  const copy = el.cloneNode(true) as Element
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+  return copy.textContent
+}
+const cells = (tr: Element) => within(tr as HTMLElement).getAllByRole('cell').map(spoken)
 const shown = () => screen.getByText(/shown$/).textContent
 
 describe('FacilityPeersTab', () => {

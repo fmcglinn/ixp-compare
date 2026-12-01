@@ -87,7 +87,8 @@ export function UpsetPlot({
                   {ixs.map((ix, i) => (
                     <span key={ix.id} className="upset-cell" style={{ height: ROW_H }}>
                       <span
-                        className={rows[i] ? 'upset-dot on' : 'upset-dot'}
+                        // A facility's mark is square, like its letter badge; an IX's is round.
+                        className={`upset-dot${rows[i] ? ' on' : ''}${ix.mark === undefined ? '' : ' square'}`}
                         style={rows[i] ? { background: colorOf(ix) } : undefined}
                       />
                     </span>

@@ -1159,6 +1159,9 @@ table.fac td {
   width: 13px;
   height: 13px;
 }
+.upset-dot.square {
+  border-radius: 3px;
+}
 .upset-link {
   position: absolute;
   left: 17px;
@@ -1256,10 +1259,31 @@ table.fac-peers tbody td.gap-on {
 .fac-peers .ix-head {
   max-width: 100%;
 }
-/* Facility peers: the A / B letter that ties a chip to its table column. */
+/*
+ * Facility peers: the A / B letter that ties a facility's chip, card, chart row and table column
+ * together. A square badge in the text colour, so it never reads as an IX's round coloured dot.
+ */
 .fac-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 1.55em;
+  height: 1.55em;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.75em;
   font-weight: 700;
-  padding: 0 2px 0 4px;
+  line-height: 1;
+  vertical-align: middle;
+  flex: none;
+}
+/* Not in that facility: the badge's outline only. */
+.fac-slot.empty {
+  background: none;
+  border: 1.5px solid var(--border);
 }
 .ix-heading {
   display: flex;

@@ -116,7 +116,9 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
             </div>
             {facs.map((f, i) => (
               <div className="card" key={f.id}>
-                <div className="card-label">Only in {facSlot(i)}</div>
+                <div className="card-label">
+                  Only in <span className="fac-slot">{facSlot(i)}</span>
+                </div>
                 <div className="card-sub" title={f.name}>
                   {f.name}
                 </div>
@@ -127,7 +129,7 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
 
           <SectionHead title="Exact overlaps" />
           <p className="note">
-            Each column counts the networks in exactly the facilities with a filled dot, and in none of
+            Each column counts the networks in exactly the facilities with a filled square, and in none of
             the others, so every network is counted once.
           </p>
           <UpsetPlot
