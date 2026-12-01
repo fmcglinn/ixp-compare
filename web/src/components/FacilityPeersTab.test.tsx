@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { IxFacility } from '../data/types'
 import { describe, expect, test, vi } from 'vitest'
 import { makeFac, makeIx, net, port } from '../lib/testFixtures'
 import { FacilityPeersTab } from './FacilityPeersTab'
@@ -266,6 +267,33 @@ describe('FacilityPeersTab', () => {
     ])
     fireEvent.click(within(list).getByRole('button', { name: /Delta Yard/ }))
     expect(onChange).toHaveBeenCalledWith([1, 4])
+  })
+
+  test("suggests the selected IXs' facilities, naming the IXs that list each", () => {
+    const listed = (id: number): IxFacility => {
+      const { asns: _, ...fac } = facs[id - 1]
+      return fac
+    }
+    const a = makeIx(1, [port(65001)], { name: 'IX One', facilities: [listed(1), listed(3)] })
+    const b = makeIx(2, [port(65004)], { name: 'IX Two', facilities: [listed(1), listed(3), listed(4)] })
+    const onChange = show([1], [a, b])
+    fireEvent.click(screen.getByRole('button', { name: /2 more facilities listed by the selected IXs/ }))
+    expect(screen.getByText(/IX One, IX Two, as PeeringDB lists them/)).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Facilities of the selected IXs' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^\+ Gamma Hall.*\(listed by IX One, IX Two\)$/),
+      expect.stringMatching(/^\+ Delta Yard.*\(listed by IX Two\)$/),
+    ])
+    fireEvent.click(within(list).getByRole('button', { name: /Gamma Hall/ }))
+    expect(onChange).toHaveBeenCalledWith([1, 3])
+  })
+
+  test("with no facility picked yet, the IXs' facilities are offered to start from", () => {
+    const { asns: _, ...beta } = facs[1]
+    const a = makeIx(1, [], { name: 'IX One', facilities: [beta] })
+    show([], [a])
+    expect(screen.getByRole('button', { name: /1 more facility listed by IX One/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /same metro/ })).toBeNull()
   })
 
   test('chips carry the letters in the order picked, and are removable', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { facMetroSuggestions, facOverlap, facSlot, ixGaps, searchFacs } from './facPeers'
+import { facMetroSuggestions, facOverlap, facSlot, ixFacSuggestions, ixGaps, searchFacs } from './facPeers'
+import type { IxFacility } from '../data/types'
 import { makeFac, makeIx, port } from './testFixtures'
 
 // Facility 1: AS1, AS2, AS3, AS4      Facility 2: AS3, AS4, AS5      Facility 3: AS4, AS6
@@ -149,5 +150,31 @@ describe('facMetroSuggestions', () => {
 
   test('a null city or campus never matches another null', () => {
     expect(ids([8])).toEqual([])
+  })
+})
+
+describe('ixFacSuggestions', () => {
+  const facs = [makeFac(1, [1]), makeFac(2, [1, 2]), makeFac(3, [1, 2, 3]), makeFac(4, [1])]
+  // An IX lists a facility without its networks.
+  const at = (...ids: number[]): IxFacility[] => ids.map((id) => {
+    const { asns: _, ...fac } = facs[id - 1]
+    return fac
+  })
+  const ixA = makeIx(10, [], { facilities: at(1, 2, 3) })
+  const ixB = makeIx(20, [], { facilities: at(2, 4) })
+  // a facility no longer in facs.json is skipped
+  const ixC = makeIx(30, [], { facilities: [{ ...at(4)[0], id: 99 }] })
+
+  test("the IXs' facilities, most IXs first, then most networks; picked ones left out", () => {
+    const s = ixFacSuggestions(facs, [ixA, ixB, ixC], [1])
+    expect(s.map((x) => [x.fac.id, x.ixIds])).toEqual([
+      [2, [10, 20]],
+      [3, [10]],
+      [4, [20]],
+    ])
+  })
+
+  test('no IX: nothing', () => {
+    expect(ixFacSuggestions(facs, [], [])).toEqual([])
   })
 })

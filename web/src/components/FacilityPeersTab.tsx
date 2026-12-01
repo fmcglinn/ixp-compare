@@ -285,7 +285,7 @@ export function FacilityPeersTab({
         facility in PeeringDB; one that has not listed it is not shown there. Networks are matched by
         ASN only.
       </p>
-      <FacPicker facs={facs} selected={selected} onChange={onChange} />
+      <FacPicker facs={facs} ixs={ixs} selected={selected} onChange={onChange} />
       {unknown.map((id) => (
         <ErrorBox key={id}>Facility {id} is not in the PeeringDB data. Remove it to compare the others.</ErrorBox>
       ))}

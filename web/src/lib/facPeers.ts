@@ -120,6 +120,38 @@ export function facMetroSuggestions(facs: FacEntry[], selectedIds: number[]): Fa
   return out.sort((a, b) => b.fac.asns.length - a.fac.asns.length || a.fac.name.localeCompare(b.fac.name, 'en'))
 }
 
+export interface IxFacSuggestion {
+  fac: FacEntry
+  /** The given IXs that list this facility, in the order given. */
+  ixIds: number[]
+}
+
+/**
+ * The facilities the given IXs list in PeeringDB (ix/<id>.json facilities), other than the picked
+ * ones. This is not a metro: a regional IX lists facilities in several cities or countries.
+ * Listed by the most of the IXs first, then most networks, then by name.
+ */
+export function ixFacSuggestions(facs: FacEntry[], ixs: IxDetail[], selectedIds: number[]): IxFacSuggestion[] {
+  const byId = new Map(facs.map((f) => [f.id, f]))
+  const picked = new Set(selectedIds)
+  const listedBy = new Map<number, number[]>()
+  for (const ix of ixs)
+    for (const f of ix.facilities) {
+      if (picked.has(f.id) || !byId.has(f.id)) continue
+      const by = listedBy.get(f.id) ?? []
+      if (!by.includes(ix.id)) by.push(ix.id)
+      listedBy.set(f.id, by)
+    }
+  return [...listedBy]
+    .map(([id, ixIds]) => ({ fac: byId.get(id)!, ixIds }))
+    .sort(
+      (a, b) =>
+        b.ixIds.length - a.ixIds.length ||
+        b.fac.asns.length - a.fac.asns.length ||
+        a.fac.name.localeCompare(b.fac.name, 'en'),
+    )
+}
+
 /**
  * Substring search (case-insensitive) over a facility's name, city, country and operator.
  * Facilities with the most networks come first.

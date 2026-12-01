@@ -34,6 +34,8 @@ Every table exports to CSV.
 - A network is in a facility only when it lists that facility in PeeringDB. One that hasn't listed
   it isn't shown there, even if it has equipment in the building.
 - "Same metro" suggestions use only an exact PeeringDB `city` + `country` match or a shared `campus`.
+- Facility suggestions also list the facilities the selected IXs list in PeeringDB. These are not
+  a metro: a regional IX lists facilities in several cities or countries.
 - Composition and traffic figures are what networks report about themselves in PeeringDB.
 - Nothing is merged, derived or classified. The site only counts what PeeringDB records.
 

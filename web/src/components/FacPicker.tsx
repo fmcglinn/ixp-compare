@@ -1,23 +1,79 @@
-import { useMemo, useState } from 'react'
-import type { FacEntry } from '../data/types'
-import { facMetroSuggestions, facSlot, searchFacs } from '../lib/facPeers'
+import { useMemo, useState, type ReactNode } from 'react'
+import type { FacEntry, IxDetail } from '../data/types'
+import { facMetroSuggestions, facSlot, ixFacSuggestions, searchFacs } from '../lib/facPeers'
 import { countOf, fmtInt, pdbFacUrl } from '../lib/format'
 import { reasonLabel } from '../lib/suggest'
 import { ExtLink, Stated } from './common'
 
+/** A collapsible list of facilities to add, each with the reason it is suggested. */
+function SuggestionGroup({
+  label,
+  rule,
+  listLabel,
+  items,
+  onAdd,
+}: {
+  /** Shown after the count, e.g. "in the same metro". */
+  label: string
+  /** The rule, in brackets after the link. */
+  rule: ReactNode
+  listLabel: string
+  items: { fac: FacEntry; why: string }[]
+  onAdd: (id: number) => void
+}) {
+  const [open, setOpen] = useState(false)
+  if (items.length === 0) return null
+  return (
+    <div className="suggestions">
+      <button type="button" className="btn-link small" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? '▾' : '▸'} {fmtInt(items.length)} more facilit{items.length === 1 ? 'y' : 'ies'} {label}
+      </button>{' '}
+      <span className="muted small">({rule})</span>
+      {open && (
+        <ul aria-label={listLabel}>
+          {items.map(({ fac, why }) => (
+            <li key={fac.id}>
+              <button type="button" className="suggestion" title={why} onClick={() => onAdd(fac.id)}>
+                + {fac.name} <span className="num muted">{fmtInt(fac.asns.length)}</span>
+              </button>
+              <span className="sr-only"> ({why})</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 /** Search every PeeringDB facility and pick the ones to compare. Each gets a letter, in the order picked. */
 export function FacPicker({
   facs,
+  ixs = [],
   selected,
   onChange,
 }: {
   facs: FacEntry[]
+  /** The selected IXs: their facilities are offered as suggestions. */
+  ixs?: IxDetail[]
   selected: number[]
   onChange: (ids: number[]) => void
 }) {
   const [query, setQuery] = useState('')
-  const [showSuggest, setShowSuggest] = useState(false)
-  const suggestions = useMemo(() => facMetroSuggestions(facs, selected), [facs, selected])
+  const metro = useMemo(
+    () =>
+      selected.length === 0
+        ? []
+        : facMetroSuggestions(facs, selected).map((s) => ({ fac: s.fac, why: s.reasons.map(reasonLabel).join(' · ') })),
+    [facs, selected],
+  )
+  const ofIxs = useMemo(() => {
+    const ixName = new Map(ixs.map((ix) => [ix.id, ix.name]))
+    return ixFacSuggestions(facs, ixs, selected).map((s) => ({
+      fac: s.fac,
+      why: `listed by ${s.ixIds.map((id) => ixName.get(id)).join(', ')}`,
+    }))
+  }, [facs, ixs, selected])
+  const ixNames = ixs.map((ix) => ix.name).join(', ')
   const byId = useMemo(() => new Map(facs.map((f) => [f.id, f])), [facs])
   const results = useMemo(
     () => searchFacs(facs, query).filter((f) => !selected.includes(f.id)),
@@ -91,37 +147,24 @@ export function FacPicker({
         </ul>
       )}
 
-      {selected.length > 0 && suggestions.length > 0 && (
-        <div className="suggestions">
-          <button
-            type="button"
-            className="btn-link small"
-            aria-expanded={showSuggest}
-            onClick={() => setShowSuggest(!showSuggest)}
-          >
-            {showSuggest ? '▾' : '▸'} {fmtInt(suggestions.length)} more facilit{suggestions.length === 1 ? 'y' : 'ies'} in
-            the same metro
-          </button>{' '}
-          <span className="muted small">(exact city + country, or a shared PeeringDB campus)</span>
-          {showSuggest && (
-            <ul aria-label="Facility suggestions">
-              {suggestions.map((s) => (
-                <li key={s.fac.id}>
-                  <button
-                    type="button"
-                    className="suggestion"
-                    title={s.reasons.map(reasonLabel).join(' · ')}
-                    onClick={() => onChange([...selected, s.fac.id])}
-                  >
-                    + {s.fac.name} <span className="num muted">{fmtInt(s.fac.asns.length)}</span>
-                  </button>
-                  <span className="sr-only"> ({s.reasons.map(reasonLabel).join(' · ')})</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      <SuggestionGroup
+        label="in the same metro"
+        rule="exact city + country, or a shared PeeringDB campus"
+        listLabel="Facility suggestions"
+        items={metro}
+        onAdd={add}
+      />
+      <SuggestionGroup
+        label={ixs.length === 1 ? `listed by ${ixNames}` : 'listed by the selected IXs'}
+        rule={
+          ixs.length === 1
+            ? 'as PeeringDB lists them; an IX can span several cities'
+            : `${ixNames}, as PeeringDB lists them; an IX can span several cities`
+        }
+        listLabel="Facilities of the selected IXs"
+        items={ofIxs}
+        onAdd={add}
+      />
     </div>
   )
 }
