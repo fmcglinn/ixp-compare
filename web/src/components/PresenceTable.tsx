@@ -19,7 +19,6 @@ import {
 import type { IxDetail, NetsFile } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { fmtInt, fmtSpeed } from '../lib/format'
-import { ixColor } from '../lib/ixColor'
 import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import type { IxPresence, PresenceRow } from '../lib/overlap'
 import { AsnLink, CsvButton, IxHead, NotStated, ScrollBox, SectionHead } from './common'
@@ -74,10 +73,10 @@ function presenceText(p: IxPresence): string {
 }
 
 /**
- * How an IX column shows a network: its ports and their speed in the cell, or a member dot with
- * the port details in a panel opened from the network's name.
+ * Where a network's IX presence is shown: 'ports' gives each IX a column with the network's
+ * ports and their speed; 'panel' has no IX columns, and the details open from the network's name.
  */
-export type IxCellMode = 'ports' | 'dot'
+export type IxCellMode = 'ports' | 'panel'
 
 /**
  * `showPresent`: the "Present" column is shown only when its value can vary between rows.
@@ -111,7 +110,7 @@ function buildColumns(
       cell: (c) => {
         const r = c.row.original
         if (r.name === null) return <span className="muted">Loading…</span>
-        return ixCells === 'dot' ? (
+        return ixCells === 'panel' ? (
           <PeerDetail asn={r.asn} name={r.name} ixs={ixs} ords={ords} perIx={r.perIx} />
         ) : (
           r.name
@@ -155,29 +154,8 @@ function buildColumns(
         ]
       : []),
     ...(showPresent ? [present] : []),
-    ...ixs.map((ix, i) =>
-      ixCells === 'dot'
-        ? helper.accessor((r) => (r.perIx.get(ix.id) ? 1 : 0), {
-            id: `ix-${ix.id}`,
-            header: () => (
-              <IxHead name={ix.name} ordinal={ords[i]}>
-                {ix.name}
-              </IxHead>
-            ),
-            sortDescFirst: true,
-            cell: (c) => (
-              <>
-                {c.getValue() ? (
-                  <span className="ix-dot" style={{ background: ixColor(ords[i]) }} />
-                ) : (
-                  <span className="ix-dot empty" />
-                )}
-                <span className="sr-only">{c.getValue() ? 'Member' : 'Not a member'}</span>
-              </>
-            ),
-            meta: { dot: true },
-          })
-        : helper.accessor((r) => r.perIx.get(ix.id)?.totalSpeed, {
+    ...(ixCells === 'panel' ? [] : ixs).map((ix, i) =>
+      helper.accessor((r) => r.perIx.get(ix.id)?.totalSpeed, {
         id: `ix-${ix.id}`,
         header: () => (
           <IxHead name={ix.name} ordinal={ords[i]}>
@@ -421,7 +399,8 @@ export function PresenceTable({
   }, [targets, atSel, notAtSel])
   // "Present" is constant once every IX is ticked one way or the other.
   const ixTicked = targets.filter((t) => t.kind === 'ix' && (filter.at.has(t.key) || filter.notAt.has(t.key))).length
-  const showPresent = ixs.length > 1 && ixTicked < ixs.length
+  // Without IX columns it is the table's only IX figure, so it shows from one IX on.
+  const showPresent = ixs.length > (ixCells === 'panel' ? 0 : 1) && ixTicked < ixs.length
   const ordOf = useIxOrdinal(ixs)
   const ordKey = ixs.map((ix) => ordOf(ix.id)).join(',')
   const columns = useMemo(
@@ -523,7 +502,7 @@ export function PresenceTable({
       {targets.length > 1 && <PresenceSummary targets={targets} filter={filter} onClear={clearPresence} />}
       <p className="note">
         {ixs.length > 0 &&
-          (ixCells === 'dot'
+          (ixCells === 'panel'
             ? "Select a network's name for its ports at each IX. "
             : 'Per-IX cells: number of ports × their combined speed. ')}
         {netDetails && 'Type and policy are as each network states in PeeringDB.'}

@@ -246,7 +246,7 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
           filter={filter}
           onFilterChange={setFilter}
           netDetails={false}
-          ixCells="dot"
+          ixCells="panel"
         />
       </div>
     </>

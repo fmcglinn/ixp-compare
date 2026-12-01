@@ -66,6 +66,12 @@ describe('FacilityPeersTab', () => {
     expect(cells(rowOf('In any of the 2'))).toEqual(['4', '2 (50.0%)', '3 (75.0%)', '1 (25.0%)'])
   })
 
+  test('with one IX the network table still says who is on it', () => {
+    show([1, 2], [ix1])
+    const row = screen.getByRole('link', { name: 'AS65004' }).closest('tr')!
+    expect(cells(row)).toEqual(['AS65004', 'Net Four', 'No', 'Yes', '0/1'])
+  })
+
   test('with one IX there is no separate "not at any" column', () => {
     show([1, 2], [ix1])
     expect(screen.queryByRole('columnheader', { name: 'Not at any of them' })).toBeNull()
@@ -108,15 +114,14 @@ describe('FacilityPeersTab', () => {
   test('lists a network that is on none of the selected IXs', () => {
     show([1, 2])
     const row = screen.getByRole('link', { name: 'AS65002' }).closest('tr')!
-    // ASN, name, in Alpha DC, in Beta Tower, on IXs, IX1, IX2
-    expect(cells(row)).toEqual(['AS65002', 'Net Two', 'Yes', 'No', '0/2', 'Not a member', 'Not a member'])
+    // ASN, name, in Alpha DC, in Beta Tower, on IXs
+    expect(cells(row)).toEqual(['AS65002', 'Net Two', 'Yes', 'No', '0/2'])
   })
 
-  test('IX columns show membership only; the name opens the ports at each IX', () => {
+  test('no IX columns: the table counts IXs, and the name opens the ports at each IX', () => {
     show([1, 2], [ix1, makeIx(2, [port(65004), port(65001, { speed: 100000, rs: true, v6: '2001:db8::1' }), port(65001)])])
     const row = screen.getByRole('link', { name: 'AS65001' }).closest('tr')!
-    expect(cells(row).slice(-2)).toEqual(['Member', 'Member'])
-    expect(within(row as HTMLElement).queryByText(/Gbps/)).toBeNull()
+    expect(cells(row)).toEqual(['AS65001', 'Net One', 'Yes', 'No', '2/2'])
 
     fireEvent.click(screen.getByRole('button', { name: 'Net One' }))
     const panel = screen.getByRole('dialog', { name: 'Net One: IX ports' })
@@ -138,7 +143,7 @@ describe('FacilityPeersTab', () => {
     show([1, 2])
     const table = screen.getByRole('heading', { name: /^Networks/ }).closest('section')!.querySelector('table')!
     const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)
-    expect(heads).toEqual(['ASN', 'Name', 'Alpha DC', 'Beta Tower', 'On IXs', '1IX1', '2IX2'])
+    expect(heads).toEqual(['ASN', 'Name', 'Alpha DC', 'Beta Tower', 'On IXs'])
     expect(within(table).getByText('Alpha DC')).toHaveAttribute('title', 'Alpha DC')
     expect(screen.queryByText(/Type and policy/)).toBeNull()
   })
