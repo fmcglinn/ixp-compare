@@ -19,15 +19,20 @@ Pick any number of IXs, then switch between these tabs:
 - **Composition**: members broken down by what they state about themselves, such as port speed,
   traffic and network type.
 - **Facilities**: the facilities each IX lists, by operator.
+- **Facility peers**: pick any two facilities to see the networks only in one, only in the other,
+  and in both, and which of them are already members of the IXs you picked.
 - **My ASN**: enter your ASN to see the networks you'd newly reach at each IX.
 
 The URL holds the state, so a link shares the exact view
-(`?ix=26,31,171&tab=overlap&asn=AS64496`). Every table exports to CSV.
+(`?ix=26,31,171&tab=overlap&asn=AS64496`, or `?ix=26&fac=1,34&tab=facpeers` for two facilities).
+Every table exports to CSV.
 
 ## Data rules
 
 - Values are shown as PeeringDB states them. An empty field shows as "Not stated", never a guess.
 - Networks are matched across IXs **by ASN only**, never by name or by similarity.
+- A network is in a facility only when it lists that facility in PeeringDB. One that hasn't listed
+  it isn't shown there, even if it has equipment in the building.
 - "Same metro" suggestions use only an exact PeeringDB `city` + `country` match or a shared `campus`.
 - Composition and traffic figures are what networks report about themselves in PeeringDB.
 - Nothing is merged, derived or classified. The site only counts what PeeringDB records.
