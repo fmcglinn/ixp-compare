@@ -80,7 +80,7 @@ describe('FacilityPeersTab', () => {
     expect(count).toHaveAttribute('aria-pressed', 'true')
     expect(shown()).toBe('1 shown')
     expect(screen.getByRole('link', { name: 'AS65004' })).toBeInTheDocument()
-    expect(screen.getByText(/^At/)).toHaveTextContent('At B: Beta Tower · not at IX1')
+    expect(screen.getByText(/^At/)).toHaveTextContent('At Beta Tower · not at IX1')
     // another count replaces the first
     fireEvent.click(screen.getByRole('button', { name: '3: networks in Alpha DC that are not at IX2' }))
     expect(count).toHaveAttribute('aria-pressed', 'false')
@@ -98,7 +98,7 @@ describe('FacilityPeersTab', () => {
     expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
     // the filter menu shows the same ticks, and can change them
     fireEvent.click(screen.getByRole('button', { name: 'Filter by facility or IX (3) ▾' }))
-    expect(screen.getByLabelText('In A: Alpha DC')).toBeChecked()
+    expect(screen.getByLabelText('In Alpha DC')).toBeChecked()
     expect(screen.getByLabelText('Not at IX1')).toBeChecked()
     fireEvent.click(screen.getByLabelText('Not at IX1'))
     // now: in Alpha DC and not at IX2, which has none of its three networks
@@ -108,23 +108,32 @@ describe('FacilityPeersTab', () => {
   test('lists a network that is on none of the selected IXs', () => {
     show([1, 2])
     const row = screen.getByRole('link', { name: 'AS65002' }).closest('tr')!
-    // ASN, name, A yes, B no, type, policy, on IXs, IX1, IX2
-    expect(cells(row)).toEqual(['AS65002', 'Net Two', 'Yes', 'No', 'Not stated', 'Not stated', '0/2', '—', '—'])
+    // ASN, name, in Alpha DC, in Beta Tower, on IXs, IX1, IX2
+    expect(cells(row)).toEqual(['AS65002', 'Net Two', 'Yes', 'No', '0/2', '—', '—'])
+  })
+
+  test('the network table heads its facility columns with their names, and has no type or policy', () => {
+    show([1, 2])
+    const table = screen.getByRole('heading', { name: /^Networks/ }).closest('section')!.querySelector('table')!
+    const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)
+    expect(heads).toEqual(['ASN', 'Name', 'Alpha DC', 'Beta Tower', 'On IXs', '1IX1', '2IX2'])
+    expect(within(table).getByText('Alpha DC')).toHaveAttribute('title', 'Alpha DC')
+    expect(screen.queryByText(/Type and policy/)).toBeNull()
   })
 
   test('filters on facility and IX together', () => {
     show([1, 2])
     expect(shown()).toBe('4 shown')
     fireEvent.click(screen.getByRole('button', { name: 'Filter by facility or IX ▾' }))
-    fireEvent.click(screen.getByLabelText('In A: Alpha DC'))
+    fireEvent.click(screen.getByLabelText('In Alpha DC'))
     expect(shown()).toBe('3 shown')
-    fireEvent.click(screen.getByLabelText('Not in B: Beta Tower'))
+    fireEvent.click(screen.getByLabelText('Not in Beta Tower'))
     expect(shown()).toBe('2 shown') // 65001, 65002
     fireEvent.click(screen.getByLabelText('Not at IX1'))
     expect(shown()).toBe('1 shown')
     expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.getByText(/^At/)).toHaveTextContent('At A: Alpha DC · not at B: Beta Tower, IX1')
+    expect(screen.getByText(/^At/)).toHaveTextContent('At Alpha DC · not at Beta Tower, IX1')
   })
 
   test('with no IX selected the comparison still shows, and the IX table gives a hint instead', () => {

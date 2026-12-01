@@ -71,12 +71,16 @@ function presenceText(p: IxPresence): string {
   return `${p.ports}× · ${fmtSpeed(p.totalSpeed)}`
 }
 
-/** `showPresent`: the "Present" column is shown only when its value can vary between rows. */
+/**
+ * `showPresent`: the "Present" column is shown only when its value can vary between rows.
+ * `netDetails`: the Type and Policy columns.
+ */
 function buildColumns(
   ixs: IxDetail[],
   ords: number[],
   showPresent: boolean,
   sets: AsnSet[],
+  netDetails: boolean,
 ): ColumnDef<typeof features, PresenceData, any>[] {
   const present = helper.accessor('presentCount', {
     // Next to set columns, "Present" alone would not say it counts IXs.
@@ -101,10 +105,10 @@ function buildColumns(
     ...sets.map((set) =>
       helper.accessor((r) => (set.asns.has(r.asn) ? 1 : 0), {
         id: `set-${set.key}`,
+        // Capped width like an IX heading; the full name is on hover.
         header: () => (
-          <span title={set.name}>
-            <span aria-hidden="true">{set.label}</span>
-            <span className="sr-only">{set.name}</span>
+          <span className="ix-head" title={set.name}>
+            {set.label}
           </span>
         ),
         sortDescFirst: true,
@@ -117,18 +121,22 @@ function buildColumns(
         meta: { dot: true },
       }),
     ),
-    helper.accessor((r) => r.type ?? '', {
-      id: 'type',
-      header: 'Type',
-      sortFn: 'text',
-      cell: (c) => cellText(c.row.original.type),
-    }),
-    helper.accessor((r) => r.policy ?? '', {
-      id: 'policy',
-      header: 'Policy',
-      sortFn: 'text',
-      cell: (c) => cellText(c.row.original.policy),
-    }),
+    ...(netDetails
+      ? [
+          helper.accessor((r) => r.type ?? '', {
+            id: 'type',
+            header: 'Type',
+            sortFn: 'text',
+            cell: (c) => cellText(c.row.original.type),
+          }),
+          helper.accessor((r) => r.policy ?? '', {
+            id: 'policy',
+            header: 'Policy',
+            sortFn: 'text',
+            cell: (c) => cellText(c.row.original.policy),
+          }),
+        ]
+      : []),
     ...(showPresent ? [present] : []),
     ...ixs.map((ix, i) =>
       helper.accessor((r) => r.perIx.get(ix.id)?.totalSpeed, {
@@ -331,6 +339,7 @@ export function PresenceTable({
   filterLabel = 'Filter by IX',
   filter: givenFilter,
   onFilterChange,
+  netDetails = true,
 }: {
   ixs: IxDetail[]
   rows: PresenceRow[]
@@ -344,6 +353,8 @@ export function PresenceTable({
   /** Give both to set the presence filter from outside the table; otherwise it keeps its own. */
   filter?: PresenceFilter
   onFilterChange?: (f: PresenceFilter) => void
+  /** Show each network's stated type and policy, in the table and the CSV. */
+  netDetails?: boolean
 }) {
   const [ownSel, setOwnSel] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
   const sel = givenFilter ?? ownSel
@@ -374,8 +385,8 @@ export function PresenceTable({
   const ordOf = useIxOrdinal(ixs)
   const ordKey = ixs.map((ix) => ordOf(ix.id)).join(',')
   const columns = useMemo(
-    () => buildColumns(ixs, ordKey ? ordKey.split(',').map(Number) : [], showPresent, sets),
-    [ixs, ordKey, showPresent, sets],
+    () => buildColumns(ixs, ordKey ? ordKey.split(',').map(Number) : [], showPresent, sets, netDetails),
+    [ixs, ordKey, showPresent, sets, netDetails],
   )
   // Whenever the filter changes (menu or Clear): back to page 1, and drop a
   // "Present" sort once that column is hidden. Adjusted during render, not in an effect.
@@ -416,8 +427,7 @@ export function PresenceTable({
     table.getPrePaginatedRowModel().rows.map(({ original: r }) => [
       r.asn,
       r.name,
-      r.type,
-      r.policy,
+      ...(netDetails ? [r.type, r.policy] : []),
       ...sets.map((s) => (s.asns.has(r.asn) ? 'yes' : 'no')),
       r.presentCount,
       ...ixs.flatMap((ix) => {
@@ -438,8 +448,7 @@ export function PresenceTable({
           headers={[
             'ASN',
             'Name',
-            'Type',
-            'Policy',
+            ...(netDetails ? ['Type', 'Policy'] : []),
             ...sets.map((s) => s.name),
             'Present count',
             ...ixs.flatMap((ix) => [`${ix.name} ports`, `${ix.name} total Mbps`]),
@@ -473,8 +482,8 @@ export function PresenceTable({
       </div>
       {targets.length > 1 && <PresenceSummary targets={targets} filter={filter} onClear={clearPresence} />}
       <p className="note">
-        {ixs.length > 0 && 'Per-IX cells: number of ports × their combined speed. '}Type and policy are as
-        each network states in PeeringDB.
+        {ixs.length > 0 && 'Per-IX cells: number of ports × their combined speed. '}
+        {netDetails && 'Type and policy are as each network states in PeeringDB.'}
       </p>
       <ScrollBox>
         <table className="grid members">
