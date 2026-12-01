@@ -1252,6 +1252,10 @@ table.fac-peers tbody td.gap-on {
 .fac-peers td.gap-on .btn-link {
   font-weight: 700;
 }
+/* Few columns, so the IX names have room: show them whole. */
+.fac-peers .ix-head {
+  max-width: 100%;
+}
 /* Facility peers: the A / B letter that ties a chip to its table column. */
 .fac-slot {
   font-weight: 700;
