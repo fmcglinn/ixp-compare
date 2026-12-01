@@ -137,8 +137,9 @@ function buildColumns(
         cell: (c) => (
           <>
             {set.mark !== undefined ? (
+              // The facility's square badge, with a tick when the network is in it and a cross when not.
               <span className={c.getValue() ? 'fac-slot' : 'fac-slot empty'} aria-hidden="true">
-                {c.getValue() ? set.mark : ''}
+                {c.getValue() ? '✓' : '✕'}
               </span>
             ) : (
               <span className={c.getValue() ? 'ix-dot set-dot' : 'ix-dot empty'} />

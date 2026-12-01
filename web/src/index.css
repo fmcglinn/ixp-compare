@@ -1284,6 +1284,7 @@ table.fac-peers tbody td.gap-on {
 .fac-slot.empty {
   background: none;
   border: 1.5px solid var(--border);
+  color: var(--muted);
 }
 .ix-heading {
   display: flex;
