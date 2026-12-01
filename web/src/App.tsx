@@ -92,7 +92,11 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-title">
-          <h1>IXP Compare</h1>
+          <h1>
+            <a href={import.meta.env.BASE_URL} className="home-link">
+              IXP Compare
+            </a>
+          </h1>
           <span className="muted small">Compare Internet Exchanges using PeeringDB data</span>
         </div>
         <ThemeToggle />

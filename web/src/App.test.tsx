@@ -103,9 +103,15 @@ describe('App URL state', () => {
     expect(screen.getByText('2 IXs · 3 networks · 0 facilities')).toBeInTheDocument()
   })
 
-  test('footer links to the source, as the licence requires', async () => {
+  test('the title links back to the index, with no state in the URL', async () => {
     render(<App />)
-    expect(await screen.findByRole('link', { name: 'Source' })).toHaveAttribute(
+    const heading = await screen.findByRole('heading', { level: 1 })
+    expect(within(heading).getByRole('link', { name: 'IXP Compare' })).toHaveAttribute('href', '/')
+  })
+
+  test('footer links to the source on GitHub, as the licence requires', async () => {
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/fmcglinn/ixp-compare',
     )

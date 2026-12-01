@@ -10,7 +10,7 @@ const PDB = <ExtLink href="https://www.peeringdb.com/">PeeringDB</ExtLink>
 const SOURCE_URL = 'https://github.com/fmcglinn/ixp-compare'
 const SOURCE = (
   <span>
-    <ExtLink href={SOURCE_URL}>Source</ExtLink> · AGPL-3.0
+    <ExtLink href={SOURCE_URL}>GitHub</ExtLink> · AGPL-3.0
   </span>
 )
 

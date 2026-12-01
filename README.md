@@ -71,7 +71,7 @@ Copyright (C) 2026 Fraser McGlinn. Licensed under the
 [GNU Affero General Public License v3.0](LICENSE).
 
 If you run a modified version as a public site, you must offer its source to the people who use
-it. The site's footer has a "Source" link for this.
+it. The site's footer has a "GitHub" link for this.
 
 The licence covers the code only. The data stays under PeeringDB's
 [acceptable use policy](https://www.peeringdb.com/aup).
