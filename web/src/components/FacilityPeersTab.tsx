@@ -57,11 +57,12 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
   const rows = useMemo(() => presenceRowsFor(overlap.union, ixs), [overlap, ixs])
   const sets = useMemo<AsnSet[]>(
     () =>
-      facs.map((f) => ({
+      facs.map((f, i) => ({
         // Keyed by facility, so a filter tick does not carry over to a facility picked later.
         key: facSetKey(f),
         label: f.name,
         name: f.name,
+        mark: facSlot(i),
         asns: new Set(f.asns),
       })),
     [facs],

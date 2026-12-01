@@ -145,7 +145,7 @@ describe('FacilityPeersTab', () => {
     show([1, 2])
     const table = screen.getByRole('heading', { name: /^Networks/ }).closest('section')!.querySelector('table')!
     const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)
-    expect(heads).toEqual(['ASN', 'Name', 'Alpha DC', 'Beta Tower', 'On IXs'])
+    expect(heads).toEqual(['ASN', 'Name', 'AAlpha DC', 'BBeta Tower', 'On IXs'])
     expect(within(table).getByText('Alpha DC')).toHaveAttribute('title', 'Alpha DC')
     expect(screen.queryByText(/Type and policy/)).toBeNull()
   })
@@ -156,7 +156,7 @@ describe('FacilityPeersTab', () => {
     // facilities and IXs have a menu each, and only their own rows
     fireEvent.click(screen.getByRole('button', { name: 'Filter by facility ▾' }))
     const facMenu = screen.getByRole('group', { name: 'Filter by facility' })
-    expect(within(facMenu).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['All', 'Alpha DC', 'Beta Tower'])
+    expect(within(facMenu).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['All', 'A Alpha DC', 'B Beta Tower'])
     fireEvent.click(screen.getByLabelText('In Alpha DC'))
     expect(shown()).toBe('3 shown')
     fireEvent.click(screen.getByLabelText('Not in Beta Tower'))

@@ -53,6 +53,8 @@ export interface AsnSet {
   label: string
   /** Full name, for the heading's tooltip, the filter menu and the CSV heading. */
   name: string
+  /** A short mark, such as a facility's letter, shown before the label and the name. */
+  mark?: string
   asns: ReadonlySet<number>
 }
 
@@ -62,6 +64,7 @@ const NO_SETS: AsnSet[] = []
 interface Target {
   key: string
   name: string
+  mark?: string
   kind: 'set' | 'ix'
   has: (r: PresenceData) => boolean
 }
@@ -123,8 +126,11 @@ function buildColumns(
         id: `set-${set.key}`,
         // Capped width like an IX heading; the full name is on hover.
         header: () => (
-          <span className="ix-head" title={set.name}>
-            {set.label}
+          <span className="ix-head-wrap">
+            {set.mark !== undefined && <span className="fac-slot">{set.mark}</span>}
+            <span className="ix-head" title={set.name}>
+              {set.label}
+            </span>
           </span>
         ),
         sortDescFirst: true,
@@ -324,6 +330,7 @@ function PresenceFilterMenu({
               {targets.map((t) => (
                 <tr key={t.key}>
                   <th scope="row" title={t.name}>
+                    {t.mark !== undefined && <><span className="fac-slot">{t.mark}</span> </>}
                     {t.name}
                   </th>
                   {(['at', 'notAt'] as const).map((which) => (
@@ -450,7 +457,7 @@ export function PresenceTable({
 
   const targets = useMemo<Target[]>(
     () => [
-      ...sets.map((s): Target => ({ key: setFilterKey(s.key), name: s.name, kind: 'set', has: (r) => s.asns.has(r.asn) })),
+      ...sets.map((s): Target => ({ key: setFilterKey(s.key), name: s.name, mark: s.mark, kind: 'set', has: (r) => s.asns.has(r.asn) })),
       ...ixs.map((ix): Target => ({ key: ixFilterKey(ix.id), name: ix.name, kind: 'ix', has: (r) => !!r.perIx.get(ix.id) })),
     ],
     [sets, ixs],
