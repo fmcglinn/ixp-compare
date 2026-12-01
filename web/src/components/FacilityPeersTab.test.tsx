@@ -102,9 +102,10 @@ describe('FacilityPeersTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '1: networks in Alpha DC that are at none of the selected IXs' }))
     expect(shown()).toBe('1 shown')
     expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
-    // the filter menu shows the same ticks, and can change them
-    fireEvent.click(screen.getByRole('button', { name: 'Filter by facility or IX (3) ▾' }))
+    // the filter menus show the same ticks, each counting its own, and can change them
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by facility (1) ▾' }))
     expect(screen.getByLabelText('In Alpha DC')).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by IX (2) ▾' }))
     expect(screen.getByLabelText('Not at IX1')).toBeChecked()
     fireEvent.click(screen.getByLabelText('Not at IX1'))
     // now: in Alpha DC and not at IX2, which has none of its three networks
@@ -151,16 +152,34 @@ describe('FacilityPeersTab', () => {
   test('filters on facility and IX together', () => {
     show([1, 2])
     expect(shown()).toBe('4 shown')
-    fireEvent.click(screen.getByRole('button', { name: 'Filter by facility or IX ▾' }))
+    // facilities and IXs have a menu each, and only their own rows
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by facility ▾' }))
+    const facMenu = screen.getByRole('group', { name: 'Filter by facility' })
+    expect(within(facMenu).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['Alpha DC', 'Beta Tower'])
     fireEvent.click(screen.getByLabelText('In Alpha DC'))
     expect(shown()).toBe('3 shown')
     fireEvent.click(screen.getByLabelText('Not in Beta Tower'))
     expect(shown()).toBe('2 shown') // 65001, 65002
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by IX ▾' }))
+    const ixMenu = screen.getByRole('group', { name: 'Filter by IX' })
+    expect(within(ixMenu).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['IX1', 'IX2'])
     fireEvent.click(screen.getByLabelText('Not at IX1'))
     expect(shown()).toBe('1 shown')
     expect(screen.getByRole('link', { name: 'AS65002' })).toBeInTheDocument()
+    // Clear in the IX menu leaves the facility ticks alone
+    fireEvent.click(within(ixMenu).getByRole('button', { name: 'Clear' }))
+    expect(shown()).toBe('2 shown')
+    expect(screen.getByRole('button', { name: 'Filter by facility (2) ▾' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter by IX ▾' })).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Not at IX1'))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByText(/^At/)).toHaveTextContent('At Alpha DC · not at Beta Tower, IX1')
+  })
+
+  test('the IX menu shows with a single IX; the facility menu needs two facilities', () => {
+    show([1], [ix1])
+    expect(screen.getByRole('button', { name: 'Filter by IX ▾' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Filter by facility/ })).toBeNull()
   })
 
   test('with no IX selected the comparison still shows, and the IX table gives a hint instead', () => {

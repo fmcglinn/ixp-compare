@@ -208,21 +208,25 @@ function applyFilters(data: PresenceData[], text: string, f: PresenceFilter, tar
 const tickLabel = (t: Target, which: 'at' | 'notAt') =>
   t.kind === 'ix' ? (which === 'at' ? 'Member at' : 'Not at') : which === 'at' ? 'In' : 'Not in'
 
+/** One menu per kind of target: the IXs, or the extra sets. Its count and Clear cover only its own. */
 function PresenceFilterMenu({
+  menuId,
   targets,
   label,
+  noun,
   filter,
   onToggle,
   onClear,
 }: {
+  menuId: string
   targets: Target[]
   label: string
+  /** Heading of the first column: what each row is. */
+  noun: string
   filter: PresenceFilter
   onToggle: (which: 'at' | 'notAt', key: string, checked: boolean) => void
-  onClear: () => void
+  onClear: (keys: string[]) => void
 }) {
-  // With sets in the list the rows are not all IXs, so the headings turn generic.
-  const mixed = targets.some((t) => t.kind === 'set')
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -240,26 +244,27 @@ function PresenceFilterMenu({
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
-  const active = filter.at.size + filter.notAt.size
+  const active = targets.filter((t) => filter.at.has(t.key) || filter.notAt.has(t.key)).length
+  const kind = targets[0]?.kind ?? 'ix'
   return (
     <div className="popover-wrap" ref={ref}>
       <button
         type="button"
         className={`btn${active ? ' btn-active' : ''}`}
         aria-expanded={open}
-        aria-controls="presence-filter"
+        aria-controls={menuId}
         onClick={() => setOpen(!open)}
       >
         {label}{active ? ` (${active})` : ''} ▾
       </button>
       {open && (
-        <div id="presence-filter" className="popover" role="group" aria-label="Filter by presence">
+        <div id={menuId} className="popover" role="group" aria-label={label}>
           <table className="presence-grid">
             <thead>
               <tr>
-                <th scope="col">{mixed ? 'Present at' : 'IX'}</th>
-                <th scope="col">{mixed ? 'Yes' : 'Member at'}</th>
-                <th scope="col">{mixed ? 'No' : 'Not at'}</th>
+                <th scope="col">{noun}</th>
+                <th scope="col">{kind === 'ix' ? 'Member at' : 'In'}</th>
+                <th scope="col">{kind === 'ix' ? 'Not at' : 'Not in'}</th>
               </tr>
             </thead>
             <tbody>
@@ -283,7 +288,12 @@ function PresenceFilterMenu({
             </tbody>
           </table>
           <div className="popover-foot">
-            <button type="button" className="btn-link small" onClick={onClear} disabled={!active}>
+            <button
+              type="button"
+              className="btn-link small"
+              onClick={() => onClear(targets.map((t) => t.key))}
+              disabled={!active}
+            >
               Clear
             </button>
             <button type="button" className="btn btn-small" onClick={() => setOpen(false)}>
@@ -352,7 +362,7 @@ export function PresenceTable({
   sets = NO_SETS,
   title,
   csvKind = 'presence',
-  filterLabel = 'Filter by IX',
+  setNoun = 'Set',
   filter: givenFilter,
   onFilterChange,
   netDetails = true,
@@ -366,7 +376,8 @@ export function PresenceTable({
   /** Section heading. Defaults to the member count. */
   title?: ReactNode
   csvKind?: string
-  filterLabel?: string
+  /** What each extra set is, as the heading of its filter menu ("Filter by <noun>"). */
+  setNoun?: string
   /** Give both to set the presence filter from outside the table; otherwise it keeps its own. */
   filter?: PresenceFilter
   onFilterChange?: (f: PresenceFilter) => void
@@ -430,6 +441,15 @@ export function PresenceTable({
     onSelChange({ at, notAt })
   }
   const clearPresence = () => onSelChange(NO_PRESENCE_FILTER)
+  const clearKeys = (keys: string[]) => {
+    const drop = new Set(keys)
+    onSelChange({
+      at: new Set([...filter.at].filter((k) => !drop.has(k))),
+      notAt: new Set([...filter.notAt].filter((k) => !drop.has(k))),
+    })
+  }
+  const setTargets = targets.filter((t) => t.kind === 'set')
+  const ixTargets = targets.filter((t) => t.kind === 'ix')
 
   const table = useTable({
     features,
@@ -488,13 +508,27 @@ export function PresenceTable({
             setPagination((p) => ({ ...p, pageIndex: 0 }))
           }}
         />
-        {targets.length > 1 && (
+        {setTargets.length > 1 && (
           <PresenceFilterMenu
-            targets={targets}
-            label={filterLabel}
+            menuId="presence-filter-sets"
+            targets={setTargets}
+            label={`Filter by ${setNoun.toLowerCase()}`}
+            noun={setNoun}
             filter={filter}
             onToggle={toggle}
-            onClear={clearPresence}
+            onClear={clearKeys}
+          />
+        )}
+        {/* Every row is a member when the rows are one IX's members, so one IX alone has nothing to filter. */}
+        {ixTargets.length > (sets.length > 0 ? 0 : 1) && (
+          <PresenceFilterMenu
+            menuId="presence-filter-ixs"
+            targets={ixTargets}
+            label="Filter by IX"
+            noun="IX"
+            filter={filter}
+            onToggle={toggle}
+            onClear={clearKeys}
           />
         )}
         <span className="muted small num">{fmtInt(total)} shown</span>
