@@ -36,7 +36,17 @@ export function PeerDetail({
     if (!open || !button.current) return
     const b = button.current.getBoundingClientRect()
     const w = panel.current?.offsetWidth ?? 0
-    setPos({ top: b.bottom + GAP, left: Math.max(GAP, Math.min(b.left, window.innerWidth - w - GAP)) })
+    const h = panel.current?.offsetHeight ?? 0
+    // Below the name if it fits, else above; if neither fits, the side with more room (CSS caps
+    // the height at the window, and the panel scrolls).
+    const below = b.bottom + GAP
+    const roomBelow = window.innerHeight - GAP - below
+    const roomAbove = b.top - GAP - GAP
+    const top =
+      h <= roomBelow || roomBelow >= roomAbove
+        ? Math.max(GAP, Math.min(below, window.innerHeight - GAP - h))
+        : Math.max(GAP, b.top - GAP - h)
+    setPos({ top, left: Math.max(GAP, Math.min(b.left, window.innerWidth - w - GAP)) })
   }, [open])
 
   useEffect(() => {

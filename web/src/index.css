@@ -533,6 +533,8 @@ th.num {
   z-index: 30;
   width: max-content;
   max-width: min(560px, calc(100vw - 8px));
+  max-height: calc(100vh - 8px);
+  overflow: auto;
 }
 .peer-detail-head {
   display: flex;

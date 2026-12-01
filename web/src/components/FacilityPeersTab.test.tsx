@@ -149,6 +149,18 @@ describe('FacilityPeersTab', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  test('a name near the bottom of the window opens its panel above the name', () => {
+    // jsdom has no layout: put the name 20px from the bottom of a 600px window, the panel 200px tall.
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+    show([1, 2])
+    const name = screen.getByRole('button', { name: 'Net One' })
+    vi.spyOn(name, 'getBoundingClientRect').mockReturnValue({ top: 560, bottom: 580, left: 10 } as DOMRect)
+    fireEvent.click(name)
+    expect(screen.getByRole('dialog', { name: 'Net One: IX ports' }).style.top).toBe('356px')
+    vi.restoreAllMocks()
+  })
+
   test('the network table heads its facility columns with their names, and has no type or policy', () => {
     show([1, 2])
     const table = screen.getByRole('heading', { name: /^Networks/ }).closest('section')!.querySelector('table')!
