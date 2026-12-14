@@ -11,7 +11,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest==9.2.0"]
+dev = [
+    "jsonschema==4.26.0",
+    "pytest==9.2.0",
+]
 
 [tool.uv]
 package = false
