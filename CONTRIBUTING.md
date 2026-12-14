@@ -16,7 +16,8 @@ or a secret.
 | `sync/pdb_sync.py` | The PeeringDB download: anonymous, and fails when the download fails |
 | `sync/check_public.py` | Fails if the SQLite holds data PeeringDB shows only to logged-in users |
 | `sync/export.py` | SQLite (django_peeringdb schema) → `web/public/data/*.json` |
-| `sync/tests/` | Tests for the three scripts above (pytest) |
+| `sync/sizes.py` | Size of an export by kind of file, raw and gzipped; `make sizes-diff REF=<git ref>` compares two exporters |
+| `sync/tests/` | Tests for the scripts above (pytest) |
 | `sync/pyproject.toml`, `sync/uv.lock` | Python environment, every package pinned |
 | `web/` | Vite + React + TypeScript app; the data contract is `web/src/data/types.ts` |
 | `web/public/_headers` | Response headers for the deployed site, including the Content-Security-Policy |

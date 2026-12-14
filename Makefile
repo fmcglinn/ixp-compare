@@ -1,4 +1,4 @@
-.PHONY: usage help setup setup-web test test-sync test-web lint build check sync dev serve
+.PHONY: usage help setup setup-web test test-sync test-web lint build check sync sizes sizes-diff dev serve
 .DEFAULT_GOAL := usage
 
 # The Python side runs in uv's locked environment (sync/uv.lock). --locked fails if the lock is stale.
@@ -40,6 +40,20 @@ check: test lint build
 
 sync:            ## pull PeeringDB into data/ and export web/public/data (first run takes about 4 minutes)
 	sync/sync.sh
+
+sizes:           ## size of web/public/data by kind of file, raw and gzipped
+	$(PY) python -I sync/sizes.py --dir web/public/data
+
+# Both exports are written fresh from data/peeringdb.sqlite3 into a temporary directory, so the
+# difference is the exporter's code and nothing else. REF's exporter is read out of git, not
+# checked out, so the working tree is left alone.
+sizes-diff:      ## export sizes before and after: REF's exporter against the working tree's (REF=<git ref>)
+	@test -n "$(REF)" || { echo "usage: make sizes-diff REF=<git ref>" >&2; exit 2; }
+	@set -eu; tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	mkdir "$$tmp/ref"; git archive "$(REF)" sync | tar -x -C "$$tmp/ref"; \
+	$(PY) python -I "$$tmp/ref/sync/export.py" --db data/peeringdb.sqlite3 --out "$$tmp/before" >/dev/null; \
+	$(PY) python -I sync/export.py --db data/peeringdb.sqlite3 --out "$$tmp/after" >/dev/null; \
+	$(PY) python -I sync/sizes.py --dir "$$tmp/after" --compare "$$tmp/before"
 
 dev:             ## Vite dev server with hot reload (needs `make sync` once for data)
 	cd web && npm run dev
