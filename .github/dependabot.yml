@@ -29,7 +29,8 @@ updates:
       actions:
         patterns: ["*"]
 
-  # uv itself, installed in the workflows from ci/requirements.txt.
+  # uv itself, installed in the workflows from ci/requirements.txt, and the JSON syntax check
+  # in ci/lint-requirements.txt. Every requirements file in /ci is read.
   - package-ecosystem: pip
     directory: /ci
     schedule:

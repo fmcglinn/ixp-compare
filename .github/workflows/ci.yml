@@ -38,6 +38,32 @@ jobs:
       - name: Test exporter
         run: make test-sync
 
+  # Syntax check of every JSON file in the repository: the schema files are the data contract,
+  # and a stray comma in one would otherwise surface only when the validator loads it.
+  # `make lint-json` installs check-json, and the one package it depends on, from
+  # ci/lint-requirements.txt with every file's hash required.
+  json:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: sync/.python-version
+
+      # As in the exporter job: uv from ci/requirements.txt, hashes required, wheels only.
+      - name: Install uv (version and file hashes pinned in ci/requirements.txt)
+        run: |
+          python -m pip install --require-hashes --only-binary :all: \
+            --target "$RUNNER_TEMP/ci-tools" -r ci/requirements.txt
+          echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Check JSON syntax
+        run: make lint-json
+
   # Size of the export before and after this pull request. Both exporters read the same cached
   # database, so the difference is the code change and not PeeringDB's daily growth. The table
   # goes in the job summary, because this workflow's token cannot write a comment. It reports
