@@ -9,7 +9,11 @@ It fails when:
   - a file does not match the schema for its kind
   - a file is of no known kind, so nothing describes it
   - a file every export must have is missing, among them all 256 network buckets
-  - an index lists an IX or facility that has no file of its own, or the reverse
+  - an index lists an IX or facility that has no file of its own, or the reverse, or gives it a
+    different network count
+  - a network is in a bucket other than the one for its ASN
+  - an IX or facility file's network info is not exactly the bucket records of the ASNs it names
+  - a network's record, the membership map and the IX files disagree on which IXs it is on
 
 Usage: python3 -I validate.py --dir web/public/data
 """
@@ -58,62 +62,160 @@ def where(error) -> str:
     return "/".join(str(p) for p in error.absolute_path) or "(the top level)"
 
 
+def info_of(record: dict) -> dict:
+    """A bucket record without its IX list: what an IX or facility file repeats about a network."""
+    return {k: v for k, v in record.items() if k != "ix_ids"}
+
+
 def problems(root: Path):
     """Yield every problem found under root (<dir>/v1), as text. A sound export yields none."""
+    found = 0
+
+    def problem(text: str, bucket: bool = False) -> str:
+        nonlocal found, have_records
+        found += 1
+        if bucket:
+            have_records = False
+        return text
+
     schema_dir = root / "schema"
     validators: dict[str, Draft202012Validator] = {}
     for name in sorted(set(KINDS.values())):
         path = schema_dir / f"{name}.schema.json"
         if not path.is_file():
-            yield f"schema/{path.name}: missing"
+            yield problem(f"schema/{path.name}: missing")
             continue
         try:
             schema = load(path)
             Draft202012Validator.check_schema(schema)
         except (ValueError, SchemaError) as e:
-            yield f"schema/{path.name}: not a valid JSON Schema: {str(e).splitlines()[0]}"
+            yield problem(f"schema/{path.name}: not a valid JSON Schema: {str(e).splitlines()[0]}")
             continue
         validators[name] = Draft202012Validator(schema)
 
+    # What the files say about each other, gathered as they are read. The schema checks one file
+    # at a time, and the site also relies on the files agreeing: a network's info is repeated in
+    # every IX and facility file that names it, and an ASN is looked up in one bucket only.
+    records: dict[int, dict] = {}  # ASN -> its bucket record
+    membership: dict | None = None
+    index: dict[str, dict[int, int]] = {}  # "ix" or "fac" -> id -> the net_count its index gives
+    counted: dict[str, dict[int, int]] = {"ix": {}, "fac": {}}  # the same, from each file itself
+    on_ix: dict[int, set[int]] = {}  # ASN -> the IXs whose files list it as a member
+    # With a bucket missing or wrong the records are incomplete, and checking other files against
+    # them would report every network that bucket should have held.
+    have_records = all((root / "net" / "bucket" / f"{n}.json").is_file() for n in range(BUCKETS))
+
+    def repeats_records(rel: str, asns: set[int], networks: dict):
+        """A file's `networks` must be the bucket records of its own ASNs, no more and no fewer."""
+        if not have_records:
+            return
+        for asn in sorted(asns):
+            if asn in records and str(asn) not in networks:
+                yield problem(f"{rel}: networks has no entry for AS{asn}, which has a network record")
+        for key, info in networks.items():
+            asn = int(key)
+            if asn not in asns:
+                yield problem(f"{rel}: networks has AS{asn}, which this file does not otherwise name")
+            elif asn not in records:
+                yield problem(f"{rel}: networks has AS{asn}, which has no network record")
+            elif info != info_of(records[asn]):
+                yield problem(f"{rel}: network info for AS{asn} differs from its bucket record")
+
+    # Buckets first: the IX and facility files are checked against the records in them.
+    paths = sorted((p for p in root.rglob("*") if p.is_file()), key=lambda p: (p.parent.name != "bucket", p))
     seen: set[str] = set()
-    for path in sorted(p for p in root.rglob("*") if p.is_file()):
-        rel = path.relative_to(root)
-        if rel.parts[0] == "schema":
+    for path in paths:
+        rel_path = path.relative_to(root)
+        rel = rel_path.as_posix()
+        if rel_path.parts[0] == "schema":
             continue
-        seen.add(rel.as_posix())
-        schema_name = KINDS.get(kind_of(rel))
+        seen.add(rel)
+        kind = kind_of(rel_path)
+        in_bucket = kind == "net/bucket/<n>.json"
+        schema_name = KINDS.get(kind)
         if schema_name is None:
-            yield f"{rel.as_posix()}: no schema describes this file"
+            yield problem(f"{rel}: no schema describes this file")
             continue
         if schema_name not in validators:
             continue  # already reported above
         try:
             doc = load(path)
         except ValueError as e:
-            yield f"{rel.as_posix()}: not JSON: {e}"
+            yield problem(f"{rel}: not JSON: {e}", in_bucket)
             continue
         error = next(iter(validators[schema_name].iter_errors(doc)), None)
         if error is not None:
-            yield f"{rel.as_posix()}: at {where(error)}: {error.message[:300]}"
+            yield problem(f"{rel}: at {where(error)}: {error.message[:300]}", in_bucket)
+            continue
+
+        if in_bucket:
+            n = int(rel_path.stem)
+            if n >= BUCKETS:
+                yield problem(f"{rel}: not one of the {BUCKETS} buckets", True)
+            for key, record in doc.items():
+                asn = int(key)
+                if asn % BUCKETS != n:
+                    yield problem(f"{rel}: AS{asn} belongs in net/bucket/{asn % BUCKETS}.json", True)
+                records[asn] = record
+        elif kind == "net/membership.json":
+            membership = doc
+        elif kind in ("ix/index.json", "fac/index.json"):
+            index[rel_path.parts[0]] = {e["id"]: e["net_count"] for e in doc}
+        elif kind == "ix/<n>.json":
+            asns = {m["asn"] for m in doc["members"]}
+            counted["ix"][doc["id"]] = len(asns)
+            for asn in asns:
+                on_ix.setdefault(asn, set()).add(doc["id"])
+            if doc["id"] != int(rel_path.stem):
+                yield problem(f"{rel}: its id is {doc['id']}")
+            yield from repeats_records(rel, asns, doc["networks"])
+        elif kind == "fac/<n>.json":
+            counted["fac"][doc["id"]] = len(set(doc["asns"]))
+            if doc["id"] != int(rel_path.stem):
+                yield problem(f"{rel}: its id is {doc['id']}")
+            if doc["asns"] != sorted(set(doc["asns"])):
+                yield problem(f"{rel}: asns is not in ascending order without repeats")
+            yield from repeats_records(rel, set(doc["asns"]), doc["networks"])
 
     for rel in ALWAYS:
         if rel not in seen:
-            yield f"{rel}: missing"
+            yield problem(f"{rel}: missing")
 
     # An index and the files it points at must agree, or a link from one leads to a 404.
     for sub in ("ix", "fac"):
-        index = root / sub / "index.json"
-        if not index.is_file():
-            continue
-        try:
-            listed = {e["id"] for e in load(index)}
-        except (ValueError, TypeError, KeyError):
-            continue  # not the shape the schema asks for: already reported above
+        if sub not in index:
+            continue  # missing or not the shape the schema asks for: already reported above
         on_disk = {int(p.stem) for p in (root / sub).glob("*.json") if p.stem.isdigit()}
-        for i in sorted(listed - on_disk):
-            yield f"{sub}/index.json: lists {i}, but {sub}/{i}.json is missing"
-        for i in sorted(on_disk - listed):
-            yield f"{sub}/{i}.json: not listed in {sub}/index.json"
+        for i in sorted(set(index[sub]) - on_disk):
+            yield problem(f"{sub}/index.json: lists {i}, but {sub}/{i}.json is missing")
+        for i in sorted(on_disk - set(index[sub])):
+            yield problem(f"{sub}/{i}.json: not listed in {sub}/index.json")
+
+    # The checks below compare whole sets of files. With a file missing or wrong they would only
+    # repeat what is already reported, many times over.
+    if found:
+        return
+
+    for sub in ("ix", "fac"):
+        for i, count in sorted(index[sub].items()):
+            if count != counted[sub][i]:
+                yield problem(
+                    f"{sub}/index.json: gives {i} a net_count of {count}, but {sub}/{i}.json has {counted[sub][i]}"
+                )
+
+    # Where a network is: its record, the membership map and the IX files must all say the same.
+    for asn, record in sorted(records.items()):
+        ix_ids = record["ix_ids"]
+        rel = f"net/bucket/{asn % BUCKETS}.json"
+        if ix_ids != sorted(set(ix_ids)):
+            yield problem(f"{rel}: ix_ids of AS{asn} is not in ascending order without repeats")
+        elif set(ix_ids) != on_ix.get(asn, set()):
+            yield problem(f"{rel}: AS{asn} has ix_ids {ix_ids}, but the IX files list it on {sorted(on_ix.get(asn, ()))}")
+        elif membership.get(str(asn), []) != ix_ids:
+            yield problem(f"net/membership.json: AS{asn} is given {membership.get(str(asn))}, but its record has {ix_ids}")
+    for key in membership:
+        if int(key) not in records:
+            yield problem(f"net/membership.json: AS{key} has no network record")
 
 
 def main(argv=None) -> int:

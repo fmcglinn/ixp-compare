@@ -111,6 +111,83 @@ def test_a_missing_or_broken_schema_fails(out):
     assert any(p.startswith("schema/fac.schema.json: not a valid JSON Schema") for p in got)
 
 
+def bucket(out: Path, asn: int) -> Path:
+    return out / "v1" / "net" / "bucket" / f"{asn % 256}.json"
+
+
+def test_a_network_in_the_wrong_bucket_fails(out):
+    record = json.loads(bucket(out, 64496).read_text())["64496"]
+    edit(bucket(out, 64496), lambda d: d.pop("64496"))
+    edit(bucket(out, 5), lambda d: d.update({"64496": record}))
+    assert found(out) == ["net/bucket/5.json: AS64496 belongs in net/bucket/240.json"]
+
+
+def test_a_bucket_beyond_the_last_fails(out):
+    (out / "v1" / "net" / "bucket" / "300.json").write_text("{}")
+    assert found(out) == ["net/bucket/300.json: not one of the 256 buckets"]
+
+
+def test_an_ix_file_must_repeat_the_records_of_its_members_exactly(out):
+    ix1 = out / "v1" / "ix" / "1.json"
+    whole = ix1.read_text()
+    edit(ix1, lambda d: d["networks"].pop("64497"))
+    assert found(out) == ["ix/1.json: networks has no entry for AS64497, which has a network record"]
+
+    ix1.write_text(whole)
+    edit(ix1, lambda d: d["networks"]["64496"].update(policy_general="Restrictive"))
+    assert found(out) == ["ix/1.json: network info for AS64496 differs from its bucket record"]
+
+    ix1.write_text(whole)
+    lonely = {k: v for k, v in json.loads(bucket(out, 64498).read_text())["64498"].items() if k != "ix_ids"}
+    edit(ix1, lambda d: d["networks"].update({"64498": lonely}))
+    assert found(out) == ["ix/1.json: networks has AS64498, which this file does not otherwise name"]
+
+
+def test_a_member_with_no_network_record_needs_no_network_info(out):
+    # AS64499 is a member of IX 2 and its network row is deleted: the export is valid as it is.
+    assert "64499" not in json.loads((out / "v1" / "ix" / "2.json").read_text())["networks"]
+    assert found(out) == []
+    edit(out / "v1" / "ix" / "2.json", lambda d: d["networks"].update({"64499": d["networks"]["64496"]}))
+    assert found(out) == ["ix/2.json: networks has AS64499, which has no network record"]
+
+
+def test_a_facility_file_must_repeat_the_records_of_its_asns_exactly(out):
+    edit(out / "v1" / "fac" / "100.json", lambda d: d["networks"].pop("64496"))
+    assert found(out) == ["fac/100.json: networks has no entry for AS64496, which has a network record"]
+
+
+def test_an_index_count_must_match_the_file_it_counts(out):
+    edit(out / "v1" / "fac" / "index.json", lambda d: d[0].update(net_count=7))
+    edit(out / "v1" / "ix" / "index.json", lambda d: d[1].update(net_count=9))
+    assert found(out) == [
+        "ix/index.json: gives 2 a net_count of 9, but ix/2.json has 2",
+        "fac/index.json: gives 100 a net_count of 7, but fac/100.json has 2",
+    ]
+
+
+def test_where_a_network_is_must_agree_everywhere(out):
+    membership = out / "v1" / "net" / "membership.json"
+    whole = membership.read_text()
+    edit(membership, lambda d: d.update({"64497": [1, 2]}))
+    assert found(out) == ["net/membership.json: AS64497 is given [1, 2], but its record has [1]"]
+
+    edit(membership, lambda d: d.pop("64497"))
+    assert found(out) == ["net/membership.json: AS64497 is given None, but its record has [1]"]
+
+    membership.write_text(whole)
+    edit(membership, lambda d: d.update({"65000": [1]}))
+    assert found(out) == ["net/membership.json: AS65000 has no network record"]
+
+    membership.write_text(whole)
+    edit(bucket(out, 64498), lambda d: d["64498"].update(ix_ids=[2]))
+    assert found(out) == ["net/bucket/242.json: AS64498 has ix_ids [2], but the IX files list it on []"]
+
+
+def test_one_broken_bucket_is_reported_once_not_for_every_file_that_names_its_networks(out):
+    edit(bucket(out, 64496), lambda d: d["64496"].update(ix_ids="1,2"))
+    assert [p.split(":")[0] for p in found(out)] == ["net/bucket/240.json"]
+
+
 def test_main_stops_at_the_first_problem_unless_asked_for_all(out, capsys):
     (out / "v1" / "a.json").write_text("{}")
     (out / "v1" / "b.json").write_text("{}")
