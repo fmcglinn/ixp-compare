@@ -61,7 +61,10 @@ jobs:
             --target "$RUNNER_TEMP/ci-tools" -r ci/requirements.txt
           echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
 
+      # setup-python above provides the interpreter. uv must not fetch one of its own.
       - name: Check JSON syntax
+        env:
+          UV_PYTHON_DOWNLOADS: never
         run: make lint-json
 
   # Size of the export before and after this pull request. Both exporters read the same cached
