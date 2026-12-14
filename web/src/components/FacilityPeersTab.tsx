@@ -276,7 +276,7 @@ export function FacilityPeersTab({
   nets: Networks
   /** Every facility, for search and suggestions. */
   facs: FacIndexEntry[]
-  /** fac/<id>.json for the picked ids, in the order picked. */
+  /** The picked facilities with their networks, in the order picked. */
   details: DetailsState<FacDetail>
   /** Facility ids in the order picked: A, B, C, ... */
   selected: number[]

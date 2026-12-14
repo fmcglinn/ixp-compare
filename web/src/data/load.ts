@@ -50,7 +50,17 @@ export const loadIndex = () => cached<IxIndexEntry[]>('ix/index.json')
 export const loadMeta = () => cached<MetaFile>('meta.json')
 export const loadIx = (id: number) => cached<IxDetail>(`ix/${id}.json`)
 export const loadFacIndex = () => cached<FacIndexEntry[]>('fac/index.json')
-export const loadFac = (id: number) => cached<FacDetail>(`fac/${id}.json`)
+/**
+ * One facility with its networks. A facility no network lists has no file of its own: its index
+ * entry, with a net_count of 0, is all there is, so its record is built from that. The index is
+ * cached, and the tab that shows facilities needs it before it can show anything.
+ */
+export async function loadFac(id: number): Promise<FacDetail> {
+  const entry = (await loadFacIndex()).find((f) => f.id === id)
+  if (entry?.net_count !== 0) return cached<FacDetail>(`fac/${id}.json`)
+  const { id: facId, name, city, country, campus_id, campus, org } = entry
+  return { id: facId, name, city, country, campus_id, campus, org, asns: [], networks: {} }
+}
 export const loadMembership = () => cached<Membership>('net/membership.json')
 /** The bucket that holds `asn`'s network record, if PeeringDB has one. */
 export const loadNetBucket = (asn: number) => cached<NetBucket>(`net/bucket/${asn % NET_BUCKETS}.json`)
@@ -132,5 +142,5 @@ export function useDetails<T>(ids: number[], load: (id: number) => Promise<T>): 
 /** ix/<id>.json for each IX id. */
 export const useIxDetails = (ids: number[]) => useDetails(ids, loadIx)
 
-/** fac/<id>.json for each facility id. */
+/** Each facility with its networks: fac/<id>.json, or the index entry for one with no networks. */
 export const useFacDetails = (ids: number[]) => useDetails(ids, loadFac)

@@ -61,13 +61,16 @@ export interface IxFacility {
 
 /** One facility in fac/index.json. */
 export interface FacIndexEntry extends IxFacility {
-  /** Distinct ASNs of the networks with a netfac at this facility. */
+  /** Distinct ASNs of the networks with a netfac at this facility. At 0 it has no fac/<id>.json. */
   net_count: number
 }
 
-/** One fac/<id>.json: a facility with the networks that list it (PeeringDB netfac). */
+/**
+ * One fac/<id>.json: a facility with the networks that list it (PeeringDB netfac). A facility
+ * with no networks has no file; the loader builds this from its index entry, with `asns` empty.
+ */
 export interface FacDetail extends IxFacility {
-  /** Distinct ASNs of the networks with a netfac at this facility, ascending. May be empty. */
+  /** Distinct ASNs of the networks with a netfac at this facility, ascending. Never empty in a file. */
   asns: number[]
   /** Network info for those ASNs. */
   networks: Networks

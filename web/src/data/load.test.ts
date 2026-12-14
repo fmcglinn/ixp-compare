@@ -1,11 +1,23 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { clearDataCache, loadFac, loadFacIndex, loadIndex, loadIx, loadMembership, loadMeta, loadNetBucket } from './load'
 
+const facEntry = (id: number, net_count: number) => ({
+  id,
+  name: `Fac ${id}`,
+  city: 'Manila',
+  country: 'PH',
+  campus_id: null,
+  campus: null,
+  org: 'Org',
+  net_count,
+})
+const facIndex = JSON.stringify([facEntry(5, 2), facEntry(6, 0)])
+
 beforeEach(() => {
   clearDataCache()
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response('{}', { status: 200 })),
+    vi.fn(async (url: string) => new Response(url.endsWith('/fac/index.json') ? facIndex : '{}', { status: 200 })),
   )
 })
 
@@ -23,9 +35,30 @@ describe('data paths', () => {
       '/data/v1/meta.json',
       '/data/v1/ix/26.json',
       '/data/v1/fac/index.json',
-      '/data/v1/fac/5.json',
       '/data/v1/net/membership.json',
+      // asked for once the index says the facility has networks
+      '/data/v1/fac/5.json',
     ])
+  })
+
+  test('a facility with no networks has no file: its record is built from the index entry', async () => {
+    await expect(loadFac(6)).resolves.toEqual({
+      id: 6,
+      name: 'Fac 6',
+      city: 'Manila',
+      country: 'PH',
+      campus_id: null,
+      campus: null,
+      org: 'Org',
+      asns: [],
+      networks: {},
+    })
+    expect(fetched()).toEqual(['/data/v1/fac/index.json'])
+  })
+
+  test('a facility id the index does not have is still asked for, so its absence is reported', async () => {
+    await loadFac(9)
+    expect(fetched()).toEqual(['/data/v1/fac/index.json', '/data/v1/fac/9.json'])
   })
 
   test('a network is looked up in the bucket numbered ASN modulo 256', async () => {

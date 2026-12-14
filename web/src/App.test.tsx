@@ -97,11 +97,33 @@ describe('App URL state', () => {
 
   test('a facility file that fails to load is shown, not hidden', async () => {
     window.history.replaceState(null, '', '/?fac=5,8&tab=facpeers')
-    files['/data/v1/fac/index.json'] = [fac5, fac7, makeFac(8, [], { name: 'Fac Eight' })].map(facEntry)
+    files['/data/v1/fac/index.json'] = [fac5, fac7, makeFac(8, [9], { name: 'Fac Eight' })].map(facEntry)
     try {
       render(<App />)
       expect(await screen.findByText(/Facility 8: Could not load \/data\/v1\/fac\/8.json: HTTP 404/)).toBeInTheDocument()
       expect(screen.queryByText(/^In all/)).toBeNull()
+    } finally {
+      files['/data/v1/fac/index.json'] = [fac5, fac7].map(facEntry)
+    }
+  })
+
+  test('a facility with no networks is compared from its index entry, with no request for a file', async () => {
+    window.history.replaceState(null, '', '/?fac=5,8&tab=facpeers')
+    files['/data/v1/fac/index.json'] = [fac5, fac7, makeFac(8, [], { name: 'Fac Eight' })].map(facEntry)
+    try {
+      render(<App />)
+      // The comparison is drawn, which needs both facilities loaded.
+      expect(await screen.findByText(/^In all 2/)).toBeInTheDocument()
+      const chips = screen.getByRole('list', { name: 'Selected facilities' })
+      expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+        expect.stringContaining('Fac Five'),
+        expect.stringContaining('Fac Eight'),
+      ])
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(fetched().filter((u) => u.includes('/fac/')).sort()).toEqual([
+        '/data/v1/fac/5.json',
+        '/data/v1/fac/index.json',
+      ])
     } finally {
       files['/data/v1/fac/index.json'] = [fac5, fac7].map(facEntry)
     }
