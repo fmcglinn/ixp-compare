@@ -9,8 +9,8 @@ It fails when:
   - a file does not match the schema for its kind
   - a file is of no known kind, so nothing describes it
   - a file every export must have is missing, among them all 256 network buckets
-  - an index lists an IX or facility that has no file of its own, or the reverse, or gives it a
-    different network count
+  - an index lists an IX, or a facility with networks, that has no file of its own, or a file is
+    not in its index, or the index gives it a different network count
   - a facility the index gives no networks has a file: it must have none
   - a network is in a bucket other than the one for its ASN
   - an IX or facility file's network info is not exactly the bucket records of the ASNs it names

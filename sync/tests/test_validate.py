@@ -235,3 +235,9 @@ def test_schemas_that_repeat_a_definition_agree():
     fac = schema["ix"]["$defs"]["facility"]["properties"]
     assert {k: v for k, v in schema["fac-index"]["items"]["properties"].items() if k != "net_count"} == fac
     assert {k: v for k, v in schema["fac"]["properties"].items() if k not in ("asns", "networks")} == fac
+
+
+def test_a_network_count_below_zero_fails(out):
+    # 0 is what tells a reader a facility has no file, so nothing else may stand for "none".
+    edit(out / "v1" / "fac" / "index.json", lambda d: d[1].update(net_count=-1))
+    assert found(out)[0].startswith("fac/index.json: at 1/net_count: ")

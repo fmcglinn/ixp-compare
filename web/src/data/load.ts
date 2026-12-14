@@ -98,14 +98,14 @@ export function useResource<T>(load: () => Promise<T>, enabled = true): Resource
 }
 
 export interface DetailsState<T> {
-  /** Loaded files, in the order of the requested ids (missing ones skipped). */
+  /** What has loaded, in the order of the requested ids (missing ones skipped). */
   items: T[]
   loading: number[]
   errors: { id: number; error: string }[]
 }
 
 /**
- * Fetch one file per id with `load` (cached); results keep the order of `ids`. `load` must be
+ * Load one record per id with `load` (cached); results keep the order of `ids`. `load` must be
  * stable between renders, such as one of the loaders above.
  */
 export function useDetails<T>(ids: number[], load: (id: number) => Promise<T>): DetailsState<T> {
