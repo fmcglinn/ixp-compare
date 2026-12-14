@@ -202,20 +202,24 @@ def test_facilities_sorted_deleted_dropped_campus_named(data):
 
 def test_facs_list_live_networks_by_asn(data):
     facs = data["fac"]
-    assert sorted(facs) == [100, 101]  # the deleted facility is dropped
+    assert sorted(facs) == [100]  # the deleted facility is dropped
     assert facs[100]["asns"] == [64496, 64497]
     assert sorted(facs[100]["networks"]) == ["64496", "64497"]
     assert facs[100]["networks"]["64497"]["name"] == "Net Two"
     assert facs[100]["campus"] == "Campus Seven" and facs[100]["org"] == "Org One"
-    # a facility no network lists is still exported
-    assert facs[101]["asns"] == [] and facs[101]["networks"] == {}
+    # a facility no network lists gets no file: the index entry says all there is
+    assert 101 not in facs
+    assert [f["net_count"] for f in data["fac_index"] if f["id"] == 101] == [0]
     assert data["meta"]["counts"]["netfac"] == 2
 
 
 def test_fac_index_counts_the_networks_and_holds_no_asn_list(data):
     index = data["fac_index"]
     assert [(f["id"], f["net_count"]) for f in index] == [(100, 2), (101, 0)]
+    assert sorted(data["fac"]) == [f["id"] for f in index if f["net_count"]]
     for entry in index:
+        if entry["id"] not in data["fac"]:
+            continue
         detail = data["fac"][entry["id"]]
         assert entry["net_count"] == len(detail["asns"])
         assert entry == {**{k: v for k, v in detail.items() if k not in ("asns", "networks")},
@@ -250,7 +254,7 @@ def test_write_round_trip(tmp_path, data):
     schemas = sorted(p.name for p in export.SCHEMA_DIR.iterdir())
     assert files(v1) == sorted(
         ["meta.json", "ix/index.json", "ix/1.json", "ix/2.json", "fac/index.json", "fac/100.json",
-         "fac/101.json", "net/membership.json"]
+         "net/membership.json"]
         + [f"net/bucket/{n}.json" for n in range(256)]
         + [f"schema/{name}" for name in schemas]
     )

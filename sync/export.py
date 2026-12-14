@@ -7,7 +7,8 @@ the export. validate.py checks every file against it. web/src/data/types.ts mirr
   ix/index.json           IX list for search and the picker
   ix/<id>.json            per-IX detail, members, prefixes, facilities, and its members' network info
   fac/index.json          every facility, with how many networks list it
-  fac/<id>.json           one facility, the ASNs of the networks that list it, and their network info
+  fac/<id>.json           one facility, the ASNs of the networks that list it, and their network info.
+                          A facility no network lists has no file: its index entry says all there is
   net/bucket/<n>.json     every network by ASN, with the IXs it is on; n is the ASN modulo 256
   net/membership.json     ASN -> the IXs it is on, for networks on at least one
   schema/*.schema.json    the JSON Schema for each kind of file above
@@ -187,13 +188,16 @@ def build(conn: sqlite3.Connection) -> dict:
         """Network info for these ASNs, keyed by ASN. One with no live network row gets no entry."""
         return {str(asn): net_info(nets[asn]) for asn in sorted(set(asns)) if asn in nets}
 
-    # Every live facility, including one no network lists, so a search for it finds it.
+    # The index has every live facility, including one no network lists, so a search for it finds
+    # it. Only a facility with networks gets a file of its own: for the rest the file would repeat
+    # the index entry and add two empty lists, and they are about a fifth of all facilities.
     fac_index = []
     fac_details = {}
     for fac_id, f in sorted(facs.items()):
         asns = sorted(fac_asns.get(fac_id, ()))
         fac_index.append({**fac_entry(f), "net_count": len(asns)})
-        fac_details[fac_id] = {**fac_entry(f), "asns": asns, "networks": networks_for(asns)}
+        if asns:
+            fac_details[fac_id] = {**fac_entry(f), "asns": asns, "networks": networks_for(asns)}
 
     # Every bucket is written, even an empty one, so looking up an ASN PeeringDB does not have
     # finds its file and no entry, not a missing file.

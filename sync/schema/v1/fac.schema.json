@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ixp.showroute.dev/data/v1/schema/fac.schema.json",
   "title": "Facility",
-  "description": "One facility, the networks that list it, and their network info.",
+  "description": "One facility, the networks that list it, and their network info. A facility that no network lists has no file: its entry in fac/index.json, with a net_count of 0, is all there is.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -62,10 +62,11 @@
     },
     "asns": {
       "type": "array",
+      "minItems": 1,
       "items": {
         "type": "integer"
       },
-      "description": "Distinct ASNs of the networks that list this facility in PeeringDB (netfac), ascending. May be empty."
+      "description": "Distinct ASNs of the networks that list this facility in PeeringDB (netfac), ascending."
     },
     "networks": {
       "type": "object",

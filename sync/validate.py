@@ -11,6 +11,7 @@ It fails when:
   - a file every export must have is missing, among them all 256 network buckets
   - an index lists an IX or facility that has no file of its own, or the reverse, or gives it a
     different network count
+  - a facility the index gives no networks has a file: it must have none
   - a network is in a bucket other than the one for its ASN
   - an IX or facility file's network info is not exactly the bucket records of the ASNs it names
   - a network's record, the membership map and the IX files disagree on which IXs it is on
@@ -181,15 +182,21 @@ def problems(root: Path):
         if rel not in seen:
             yield problem(f"{rel}: missing")
 
-    # An index and the files it points at must agree, or a link from one leads to a 404.
+    # An index and the files it points at must agree, or a link from one leads to a 404. Every IX
+    # has a file. A facility has one only when the index gives it networks: a net_count of 0 is
+    # how a reader knows not to ask for a file, so one that exists anyway breaks that rule.
     for sub in ("ix", "fac"):
         if sub not in index:
             continue  # missing or not the shape the schema asks for: already reported above
         on_disk = {int(p.stem) for p in (root / sub).glob("*.json") if p.stem.isdigit()}
-        for i in sorted(set(index[sub]) - on_disk):
+        listed = set(index[sub])
+        with_file = {i for i, count in index[sub].items() if sub == "ix" or count > 0}
+        for i in sorted(with_file - on_disk):
             yield problem(f"{sub}/index.json: lists {i}, but {sub}/{i}.json is missing")
-        for i in sorted(on_disk - set(index[sub])):
+        for i in sorted(on_disk - listed):
             yield problem(f"{sub}/{i}.json: not listed in {sub}/index.json")
+        for i in sorted((on_disk & listed) - with_file):
+            yield problem(f"{sub}/{i}.json: {sub}/index.json gives {i} no networks, so it must have no file")
 
     # The checks below compare whole sets of files. With a file missing or wrong they would only
     # repeat what is already reported, many times over.
@@ -198,6 +205,8 @@ def problems(root: Path):
 
     for sub in ("ix", "fac"):
         for i, count in sorted(index[sub].items()):
+            if i not in counted[sub]:
+                continue  # a facility with no networks, and so no file to count
             if count != counted[sub][i]:
                 yield problem(
                     f"{sub}/index.json: gives {i} a net_count of {count}, but {sub}/{i}.json has {counted[sub][i]}"

@@ -103,6 +103,27 @@ def test_an_index_and_its_files_must_agree(out):
     ]
 
 
+def test_a_facility_with_networks_must_have_its_file(out):
+    (out / "v1" / "fac" / "100.json").unlink()
+    assert found(out) == ["fac/index.json: lists 100, but fac/100.json is missing"]
+
+
+def test_a_facility_without_networks_must_have_no_file(out):
+    assert not (out / "v1" / "fac" / "101.json").exists()  # and the export is valid without it
+    index = json.loads((out / "v1" / "fac" / "index.json").read_text())
+    entry = next(f for f in index if f["id"] == 101)
+    empty = {**{k: v for k, v in entry.items() if k != "net_count"}, "asns": [], "networks": {}}
+    (out / "v1" / "fac" / "101.json").write_text(json.dumps(empty))
+    # The schema refuses the empty list, and the rule itself is reported as well.
+    got = found(out)
+    assert got[0].startswith("fac/101.json: at asns: ")
+    assert got[1:] == ["fac/101.json: fac/index.json gives 101 no networks, so it must have no file"]
+    # The same file with networks in it is still one the index says should not exist.
+    full = json.loads((out / "v1" / "fac" / "100.json").read_text())
+    (out / "v1" / "fac" / "101.json").write_text(json.dumps({**full, "id": 101}))
+    assert found(out) == ["fac/101.json: fac/index.json gives 101 no networks, so it must have no file"]
+
+
 def test_a_missing_or_broken_schema_fails(out):
     (out / "v1" / "schema" / "meta.schema.json").unlink()
     (out / "v1" / "schema" / "fac.schema.json").write_text('{"type": "no-such-type"}')

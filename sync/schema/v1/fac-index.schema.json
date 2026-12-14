@@ -63,7 +63,7 @@
       },
       "net_count": {
         "type": "integer",
-        "description": "Distinct ASNs of the networks that list this facility."
+        "description": "Distinct ASNs of the networks that list this facility. When it is 0 there is no fac/<id>.json for the facility."
       }
     }
   }
