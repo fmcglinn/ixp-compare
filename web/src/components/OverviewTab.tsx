@@ -61,7 +61,11 @@ const ROWS: Row[] = [
     ),
     csv: place,
   },
-  { label: 'Region', render: (ix) => <Stated value={ix.region} />, csv: (ix) => stated(ix.region) },
+  {
+    label: 'Region',
+    render: (ix) => <Stated value={ix.region_continent} />,
+    csv: (ix) => stated(ix.region_continent),
+  },
   { label: 'Organisation', render: (ix) => <Stated value={ix.org} />, csv: (ix) => stated(ix.org) },
   {
     group: 'Size',

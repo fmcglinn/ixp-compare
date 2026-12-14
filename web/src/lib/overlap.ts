@@ -17,9 +17,9 @@ export interface IxPresence {
   ports: number
   /** Sum of port speeds in Mbps. */
   totalSpeed: number
-  /** At least one port has rs=true. */
+  /** At least one port has is_rs_peer. */
   rs: boolean
-  /** At least one port has a non-null v6 address. */
+  /** At least one port has a non-null ipaddr6. */
   v6: boolean
 }
 
@@ -92,8 +92,8 @@ function presenceByAsn(ix: IxDetail): Map<number, IxPresence> {
     const p = out.get(m.asn) ?? { ports: 0, totalSpeed: 0, rs: false, v6: false }
     p.ports++
     p.totalSpeed += m.speed
-    p.rs ||= m.rs
-    p.v6 ||= m.v6 !== null
+    p.rs ||= m.is_rs_peer
+    p.v6 ||= m.ipaddr6 !== null
     out.set(m.asn, p)
   }
   return out

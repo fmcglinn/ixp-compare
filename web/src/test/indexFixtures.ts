@@ -8,7 +8,7 @@ export function entry(id: number, overrides: Partial<IxIndexEntry> = {}): IxInde
     name_long: null,
     city: null,
     country: null,
-    region: null,
+    region_continent: null,
     campus_ids: [],
     net_count: 0,
     ...overrides,

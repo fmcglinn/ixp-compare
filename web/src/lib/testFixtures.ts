@@ -1,8 +1,17 @@
 // Small hand-built fixtures shared by the src/lib tests. Not used by the app.
-import type { FacEntry, IxDetail, IxMember, NetInfo } from '../data/types'
+import type { FacDetail, FacIndexEntry, IxDetail, IxMember, NetInfo, NetRecord } from '../data/types'
 
 export function port(asn: number, overrides: Partial<IxMember> = {}): IxMember {
-  return { asn, speed: 10000, v4: '192.0.2.1', v6: null, rs: false, op: true, ...overrides }
+  return {
+    asn,
+    speed: 10000,
+    ipaddr4: '192.0.2.1',
+    ipaddr6: null,
+    is_rs_peer: false,
+    operational: true,
+    status: 'ok',
+    ...overrides,
+  }
 }
 
 export function makeIx(id: number, members: IxMember[], overrides: Partial<IxDetail> = {}): IxDetail {
@@ -12,7 +21,7 @@ export function makeIx(id: number, members: IxMember[], overrides: Partial<IxDet
     name_long: null,
     city: null,
     country: null,
-    region: null,
+    region_continent: null,
     media: null,
     website: null,
     url_stats: null,
@@ -28,11 +37,12 @@ export function makeIx(id: number, members: IxMember[], overrides: Partial<IxDet
     prefixes: [],
     facilities: [],
     members,
+    networks: {},
     ...overrides,
   }
 }
 
-export function makeFac(id: number, asns: number[], overrides: Partial<FacEntry> = {}): FacEntry {
+export function makeFac(id: number, asns: number[], overrides: Partial<FacDetail> = {}): FacDetail {
   return {
     id,
     name: `Fac${id}`,
@@ -42,10 +52,35 @@ export function makeFac(id: number, asns: number[], overrides: Partial<FacEntry>
     campus: null,
     org: null,
     asns: [...asns].sort((a, b) => a - b),
+    networks: {},
     ...overrides,
   }
 }
 
-export function net(ix: number[], overrides: Partial<NetInfo> = {}): NetInfo {
-  return { n: 'Net', t: [], p: null, s: null, tr: null, ix, ...overrides }
+export function makeFacEntry(id: number, netCount: number, overrides: Partial<FacIndexEntry> = {}): FacIndexEntry {
+  return {
+    id,
+    name: `Fac${id}`,
+    city: null,
+    country: null,
+    campus_id: null,
+    campus: null,
+    org: null,
+    net_count: netCount,
+    ...overrides,
+  }
+}
+
+/** The fac/index.json entry for a facility, as the exporter writes it. */
+export function facEntry(fac: FacDetail): FacIndexEntry {
+  const { asns, networks: _networks, ...rest } = fac
+  return { ...rest, net_count: new Set(asns).size }
+}
+
+export function net(overrides: Partial<NetInfo> = {}): NetInfo {
+  return { name: 'Net', info_types: [], policy_general: null, info_scope: null, info_traffic: null, ...overrides }
+}
+
+export function netRecord(ixIds: number[], overrides: Partial<NetInfo> = {}): NetRecord {
+  return { ...net(overrides), ix_ids: ixIds }
 }

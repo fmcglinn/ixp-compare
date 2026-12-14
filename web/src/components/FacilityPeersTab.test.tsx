@@ -1,32 +1,55 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import type { IxFacility } from '../data/types'
+import type { FacDetail, IxDetail, IxFacility, Networks } from '../data/types'
 import { describe, expect, test, vi } from 'vitest'
-import { makeFac, makeIx, net, port } from '../lib/testFixtures'
+import { mergeNetworks } from '../lib/metrics'
+import { facEntry, makeFac, makeIx, net, port } from '../lib/testFixtures'
 import { FacilityPeersTab } from './FacilityPeersTab'
 
 // Facility 1: AS65001, AS65002, AS65003     Facility 2: AS65003, AS65004     Facility 4: AS65003, AS65005
 // IX 1: AS65001, AS65003                    IX 2: AS65004
+const info: Networks = {
+  '65001': net({ name: 'Net One' }),
+  '65002': net({ name: 'Net Two' }),
+  '65003': net({ name: 'Net Three' }),
+  '65004': net({ name: 'Net Four' }),
+  '65005': net({ name: 'Net Five' }),
+}
+/** A facility file carries the network info of its own ASNs, as the exporter writes it. */
+const fac = (id: number, asns: number[], overrides: Partial<FacDetail>) =>
+  makeFac(id, asns, { networks: Object.fromEntries(asns.map((asn) => [asn, info[asn]])), ...overrides })
 const facs = [
-  makeFac(1, [65001, 65002, 65003], { name: 'Alpha DC', city: 'Metro', country: 'XX', org: 'Alpha Ltd' }),
-  makeFac(2, [65003, 65004], { name: 'Beta Tower', city: 'Metro', country: 'XX' }),
-  makeFac(3, [], { name: 'Gamma Hall' }),
-  makeFac(4, [65003, 65005], { name: 'Delta Yard', city: 'Metro', country: 'XX' }),
+  fac(1, [65001, 65002, 65003], { name: 'Alpha DC', city: 'Metro', country: 'XX', org: 'Alpha Ltd' }),
+  fac(2, [65003, 65004], { name: 'Beta Tower', city: 'Metro', country: 'XX' }),
+  fac(3, [], { name: 'Gamma Hall' }),
+  fac(4, [65003, 65005], { name: 'Delta Yard', city: 'Metro', country: 'XX' }),
 ]
+const index = facs.map(facEntry)
 const ix1 = makeIx(1, [port(65001), port(65003)])
 const ix2 = makeIx(2, [port(65004)])
-const nets = {
-  status: 'ok' as const,
-  value: {
-    '65001': net([1], { n: 'Net One' }),
-    '65002': net([], { n: 'Net Two' }),
-    '65003': net([1], { n: 'Net Three' }),
-    '65004': net([2], { n: 'Net Four' }),
-    '65005': net([], { n: 'Net Five' }),
-  },
-}
 
-const show = (selected: number[], ixs = [ix1, ix2], onChange = vi.fn()) => {
-  render(<FacilityPeersTab ixs={ixs} nets={nets} facs={facs} selected={selected} onChange={onChange} />)
+/** The tab as the app gives it: the picked facility files loaded, and their network info merged. */
+const show = (
+  selected: number[],
+  ixs: IxDetail[] = [ix1, ix2],
+  onChange = vi.fn(),
+  state: { loading?: number[]; errors?: { id: number; error: string }[] } = {},
+) => {
+  const loading = state.loading ?? []
+  const errors = state.errors ?? []
+  const items = selected.flatMap((id) =>
+    loading.includes(id) || errors.some((e) => e.id === id) ? [] : facs.filter((f) => f.id === id),
+  )
+  const nets = mergeNetworks([...ixs.map((ix) => ix.networks), ...items.map((f) => f.networks)])
+  render(
+    <FacilityPeersTab
+      ixs={ixs}
+      nets={nets}
+      facs={index}
+      details={{ items, loading, errors }}
+      selected={selected}
+      onChange={onChange}
+    />,
+  )
   return onChange
 }
 const card = (label: string) =>
@@ -129,7 +152,7 @@ describe('FacilityPeersTab', () => {
   })
 
   test('no IX columns: the table counts IXs, and the name opens the ports at each IX', () => {
-    show([1, 2], [ix1, makeIx(2, [port(65004), port(65001, { speed: 100000, rs: true, v6: '2001:db8::1' }), port(65001)])])
+    show([1, 2], [ix1, makeIx(2, [port(65004), port(65001, { speed: 100000, is_rs_peer: true, ipaddr6: '2001:db8::1' }), port(65001)])])
     const row = screen.getByRole('link', { name: 'AS65001' }).closest('tr')!
     expect(cells(row)).toEqual(['AS65001', 'Net One', 'Yes', 'No', '2/2'])
 
@@ -291,8 +314,8 @@ describe('FacilityPeersTab', () => {
 
   test("suggests the selected IXs' facilities, naming the IXs that list each", () => {
     const listed = (id: number): IxFacility => {
-      const { asns: _, ...fac } = facs[id - 1]
-      return fac
+      const { net_count: _, ...listedFac } = index[id - 1]
+      return listedFac
     }
     const a = makeIx(1, [port(65001)], { name: 'IX One', facilities: [listed(1), listed(3)] })
     const b = makeIx(2, [port(65004)], { name: 'IX Two', facilities: [listed(1), listed(3), listed(4)] })
@@ -309,7 +332,7 @@ describe('FacilityPeersTab', () => {
   })
 
   test("with no facility picked yet, the IXs' facilities are offered to start from", () => {
-    const { asns: _, ...beta } = facs[1]
+    const { net_count: _, ...beta } = index[1]
     const a = makeIx(1, [], { name: 'IX One', facilities: [beta] })
     show([], [a])
     expect(screen.getByRole('button', { name: /1 more facility listed by IX One/ })).toBeInTheDocument()
@@ -335,5 +358,71 @@ describe('FacilityPeersTab', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Facility 999 is not in the PeeringDB data')
     // no comparison until it is removed: the letters on the chips would not match the columns
     expect(screen.queryByText('In all 2')).toBeNull()
+  })
+
+  test('shows that the picked facilities are loading, and compares once they are in', () => {
+    show([1, 2], [ix1, ix2], vi.fn(), { loading: [2] })
+    expect(screen.getByRole('status')).toHaveTextContent('Loading facility data (2)')
+    expect(screen.queryByText('In all 2')).toBeNull()
+  })
+
+  test('nothing is compared while a facility ahead of a loaded one is still loading', () => {
+    // Beta Tower alone would be shown as A, and it is B.
+    show([1, 2], [ix1, ix2], vi.fn(), { loading: [1] })
+    expect(screen.getByRole('status')).toHaveTextContent('Loading facility data (1)')
+    expect(screen.queryByRole('rowheader')).toBeNull()
+  })
+
+  test('adding a facility keeps the filter set on the comparison while it loads and after', () => {
+    const tab = (selected: number[], loading: number[] = []) => {
+      const items = facs.filter((f) => selected.includes(f.id) && !loading.includes(f.id))
+      return (
+        <FacilityPeersTab
+          ixs={[ix1, ix2]}
+          nets={mergeNetworks([ix1.networks, ix2.networks, ...items.map((f) => f.networks)])}
+          facs={index}
+          details={{ items, loading, errors: [] }}
+          selected={selected}
+          onChange={vi.fn()}
+        />
+      )
+    }
+    const { rerender } = render(tab([1, 2]))
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by IX ▾' }))
+    fireEvent.click(screen.getByLabelText('Not at IX1'))
+    const filtered = () => screen.getByRole('button', { name: /^Filter by IX \(1\)/ })
+    expect(filtered()).toBeInTheDocument()
+
+    rerender(tab([1, 2, 4], [4]))
+    expect(screen.getByRole('status')).toHaveTextContent('Loading facility data (4)')
+    expect(screen.getByText('In all 2')).toBeInTheDocument()
+    expect(filtered()).toBeInTheDocument()
+
+    rerender(tab([1, 2, 4]))
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByText('In all 3')).toBeInTheDocument()
+    expect(filtered()).toBeInTheDocument()
+  })
+
+  test('a facility file that fails to load is reported, and nothing is compared without it', () => {
+    show([1, 2], [ix1, ix2], vi.fn(), { errors: [{ id: 2, error: 'Could not load /data/v1/fac/2.json: HTTP 500' }] })
+    expect(screen.getByRole('alert')).toHaveTextContent('Facility 2: Could not load /data/v1/fac/2.json: HTTP 500')
+    expect(screen.queryByText('In all 2')).toBeNull()
+  })
+
+  test('an ASN with no network info in the facility file is listed as Not stated', () => {
+    const bare = makeFac(1, [65001, 65009], { name: 'Alpha DC', networks: { '65001': info['65001'] } })
+    render(
+      <FacilityPeersTab
+        ixs={[]}
+        nets={bare.networks}
+        facs={[facEntry(bare)]}
+        details={{ items: [bare], loading: [], errors: [] }}
+        selected={[1]}
+        onChange={vi.fn()}
+      />,
+    )
+    const row = screen.getByRole('link', { name: 'AS65009' }).closest('tr')!
+    expect(cells(row)[1]).toBe('Not stated')
   })
 })

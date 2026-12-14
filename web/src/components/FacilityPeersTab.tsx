@@ -2,14 +2,14 @@
 // members of the selected IXs. "In a facility" means PeeringDB has a netfac for that network
 // and facility.
 import { useMemo, useRef, useState } from 'react'
-import type { Resource } from '../data/load'
-import type { FacEntry, IxDetail, NetsFile } from '../data/types'
+import type { DetailsState } from '../data/load'
+import type { FacDetail, FacIndexEntry, IxDetail, Networks } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { facOverlap, facSlot, ixGaps, type IxGaps, type Share } from '../lib/facPeers'
 import { fmtInt, fmtPct, pdbFacUrl } from '../lib/format'
 import { useIxOrdinal } from '../lib/ixOrderContext'
 import { ixFilterKey, NO_PRESENCE_FILTER, presenceRowsFor, setFilterKey, type PresenceFilter } from '../lib/overlap'
-import { CsvButton, ErrorBox, ExtLink, IxHead, IxLink, ScrollBox, SectionHead } from './common'
+import { CsvButton, ErrorBox, ExtLink, IxHead, IxLink, Loading, ScrollBox, SectionHead } from './common'
 import { FacPicker } from './FacPicker'
 import { MAX_FACS } from '../lib/urlState'
 import { PresenceTable, type AsnSet } from './PresenceTable'
@@ -48,11 +48,11 @@ function GapCell({
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((k) => b.has(k))
 
 /** The key of a facility's column in the network table, and so of its filter row. */
-const facSetKey = (f: FacEntry) => `fac-${f.id}`
+const facSetKey = (f: FacDetail) => `fac-${f.id}`
 
 const csvShare = (s: Share): CsvCell[] => [s.count, s.pct === null ? 'n/a' : s.pct.toFixed(1)]
 
-function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; nets: NetsFile | null }) {
+function Comparison({ facs, ixs, nets }: { facs: FacDetail[]; ixs: IxDetail[]; nets: Networks }) {
   const ordOf = useIxOrdinal(ixs)
   const overlap = useMemo(() => facOverlap(facs), [facs])
   const rows = useMemo(() => presenceRowsFor(overlap.union, ixs), [overlap, ixs])
@@ -70,7 +70,7 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
   )
   // One line per facility, then one for the networks in any of them.
   const byIx = useMemo(() => {
-    const lines: { key: string; fac: FacEntry | null; gaps: IxGaps }[] = facs.map((f) => ({
+    const lines: { key: string; fac: FacDetail | null; gaps: IxGaps }[] = facs.map((f) => ({
       key: String(f.id),
       fac: f,
       gaps: ixGaps(f.asns, ixs),
@@ -83,7 +83,7 @@ function Comparison({ facs, ixs, nets }: { facs: FacEntry[]; ixs: IxDetail[]; ne
   const [filter, setFilter] = useState<PresenceFilter>(NO_PRESENCE_FILTER)
   const listRef = useRef<HTMLDivElement>(null)
   /** The filter for "in this facility (any of them when null), and at none of these IXs". */
-  const gapFilter = (fac: FacEntry | null, ixIds: number[]): PresenceFilter => ({
+  const gapFilter = (fac: FacDetail | null, ixIds: number[]): PresenceFilter => ({
     at: new Set(fac ? [setFilterKey(facSetKey(fac))] : []),
     notAt: new Set(ixIds.map(ixFilterKey)),
   })
@@ -267,24 +267,29 @@ export function FacilityPeersTab({
   ixs,
   nets,
   facs,
+  details,
   selected,
   onChange,
 }: {
   ixs: IxDetail[]
-  nets: Resource<NetsFile>
-  facs: FacEntry[]
+  /** Network info for the ASNs in the picked facilities. */
+  nets: Networks
+  /** Every facility, for search and suggestions. */
+  facs: FacIndexEntry[]
+  /** fac/<id>.json for the picked ids, in the order picked. */
+  details: DetailsState<FacDetail>
   /** Facility ids in the order picked: A, B, C, ... */
   selected: number[]
   onChange: (ids: number[]) => void
 }) {
-  const byId = useMemo(() => new Map(facs.map((f) => [f.id, f])), [facs])
-  const unknown = selected.filter((id) => !byId.has(id))
-  // Stable while the picked ids are, so the comparison below is not recomputed on every render.
-  const key = selected.join(',')
-  const picked = useMemo(
-    () => (key ? key.split(',').map(Number) : []).flatMap((id) => byId.get(id) ?? []),
-    [key, byId],
-  )
+  const known = useMemo(() => new Set(facs.map((f) => f.id)), [facs])
+  const unknown = selected.filter((id) => !known.has(id))
+  // A facility missing from the index has no file either; it is reported once, as unknown.
+  const failed = details.errors.filter((e) => known.has(e.id))
+  const picked = details.items
+  // A facility's letter is its place in the picked list. The loaded ones can be compared while
+  // the rest load only if none of them comes after one still loading, or its letter would change.
+  const inOrder = picked.every((f, i) => f.id === selected[i])
 
   return (
     <section>
@@ -299,17 +304,24 @@ export function FacilityPeersTab({
         <ErrorBox key={id}>Facility {id} is not in the PeeringDB data. Remove it to compare the others.</ErrorBox>
       ))}
 
-      {nets.status === 'loading' && (
-        <p className="status" role="status">
-          Loading network names (nets.json)…
-        </p>
-      )}
-      {nets.status === 'error' && <ErrorBox>Network names unavailable: {nets.error}</ErrorBox>}
+      {failed.map((e) => (
+        <ErrorBox key={e.id}>
+          Facility {e.id}: {e.error}
+        </ErrorBox>
+      ))}
 
-      {unknown.length > 0 ? null : picked.length === 0 ? (
+      {/* Each facility's letter is its place in the picked list, so compare only with all of them. */}
+      {unknown.length > 0 || failed.length > 0 ? null : selected.length === 0 ? (
         <p className="note callout">Search above and pick the facilities to compare.</p>
+      ) : picked.length === 0 || !inOrder ? (
+        <Loading what={`facility data (${details.loading.join(', ')})`} />
       ) : (
-        <Comparison facs={picked} ixs={ixs} nets={nets.status === 'ok' ? nets.value : null} />
+        // The comparison stays in place while a facility added to it loads, so its filter, sort
+        // and search are kept.
+        <>
+          {details.loading.length > 0 && <Loading what={`facility data (${details.loading.join(', ')})`} />}
+          <Comparison facs={picked} ixs={ixs} nets={nets} />
+        </>
       )}
     </section>
   )

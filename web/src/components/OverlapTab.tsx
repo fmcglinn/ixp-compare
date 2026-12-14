@@ -1,18 +1,16 @@
 import { useMemo } from 'react'
-import type { IxDetail, NetsFile } from '../data/types'
-import type { Resource } from '../data/load'
+import type { IxDetail, Networks } from '../data/types'
 import { fmtInt, fmtPct } from '../lib/format'
 import { heat } from '../lib/chartScale'
 import { useIxOrdinal } from '../lib/ixOrderContext'
 import { computeOverlap, intersections } from '../lib/overlap'
-import { CsvButton, ErrorBox, IxLink, SectionHead, IxHead, ScrollBox } from './common'
+import { CsvButton, IxLink, SectionHead, IxHead, ScrollBox } from './common'
 import { PresenceTable } from './PresenceTable'
 import { UpsetPlot } from './UpsetPlot'
 
-export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<NetsFile> }) {
+export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Networks }) {
   const overlap = useMemo(() => computeOverlap(ixs), [ixs])
   const ordOf = useIxOrdinal(ixs)
-  const netsValue = nets.status === 'ok' ? nets.value : null
   const ids = overlap.ixIds
   const byId = new Map(ixs.map((ix) => [ix.id, ix]))
   const name = (id: number) => byId.get(id)?.name ?? `IX ${id}`
@@ -21,13 +19,6 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
 
   return (
     <section>
-      {nets.status === 'loading' && (
-        <p className="status" role="status">
-          Loading network names (nets.json)…
-        </p>
-      )}
-      {nets.status === 'error' && <ErrorBox>Network names unavailable: {nets.error}</ErrorBox>}
-
       {ids.length < 2 ? (
         <p className="note callout">
           Overlap needs 2 or more IXs. Add another IX above to compare memberships; the member list of{' '}
@@ -125,7 +116,7 @@ export function OverlapTab({ ixs, nets }: { ixs: IxDetail[]; nets: Resource<Nets
         </>
       )}
 
-      <PresenceTable ixs={ixs} rows={overlap.presenceRows} nets={netsValue} />
+      <PresenceTable ixs={ixs} rows={overlap.presenceRows} nets={nets} />
     </section>
   )
 }

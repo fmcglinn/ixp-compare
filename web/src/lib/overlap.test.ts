@@ -6,12 +6,12 @@ import { makeIx, port } from './testFixtures'
 // IX 20: AS1, AS2, AS4
 // IX 30: AS1, AS5
 const ixA = makeIx(10, [
-  port(1, { speed: 10000, rs: true }),
-  port(1, { speed: 100000, v6: '2001:db8::1' }),
+  port(1, { speed: 10000, is_rs_peer: true }),
+  port(1, { speed: 100000, ipaddr6: '2001:db8::1' }),
   port(2),
   port(3),
 ])
-const ixB = makeIx(20, [port(1), port(2, { rs: true }), port(4)])
+const ixB = makeIx(20, [port(1), port(2, { is_rs_peer: true }), port(4)])
 const ixC = makeIx(30, [port(1), port(5)])
 
 describe('atAll', () => {

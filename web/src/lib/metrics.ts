@@ -2,11 +2,12 @@
 //
 // Definitions:
 // - Every netixlan row counts as a port, operational or not. Non-operational rows are
-//   also reported separately (nonOperationalPorts) so nothing is hidden.
+//   also reported separately (nonOperationalPorts) so nothing is hidden. A port is operational
+//   only when PeeringDB says both operational and status "ok" (isOperational).
 // - Member-level ratios (ipv6Pct, rsPct, composition) are over distinct ASNs.
 // - Port-level figures (portCount, capacity, median, speed distribution) are per row.
 // - A ratio with a zero denominator is null, not 0: there is nothing to measure.
-import type { IxDetail, NetInfo, NetsFile } from '../data/types'
+import type { IxDetail, IxMember, NetInfo, Networks } from '../data/types'
 
 export const NOT_STATED = 'Not stated'
 
@@ -17,9 +18,9 @@ export interface IxMetrics {
   totalCapacityMbps: number
   /** Median of per-row speeds; mean of the middle two for an even count. Null when no ports. */
   medianPortMbps: number | null
-  /** % (0-100) of distinct ASNs with at least one row with a non-null v6 address. */
+  /** % (0-100) of distinct ASNs with at least one row with a non-null ipaddr6. */
   ipv6Pct: number | null
-  /** % (0-100) of distinct ASNs with at least one rs=true row. */
+  /** % (0-100) of distinct ASNs with at least one is_rs_peer row. */
   rsPct: number | null
   facilityCount: number
   prefixesV4: string[]
@@ -49,7 +50,15 @@ export interface Composition {
   multiValued: boolean
 }
 
-export type CompositionField = 't' | 'p' | 's' | 'tr'
+export type CompositionField = 'info_types' | 'policy_general' | 'info_scope' | 'info_traffic'
+
+/**
+ * Whether a port is in service. PeeringDB keeps two fields for this, and a port counts as
+ * operational only when both say so: `operational` true and `status` "ok".
+ */
+export function isOperational(m: IxMember): boolean {
+  return m.operational && m.status === 'ok'
+}
 
 export function distinctAsns(ix: IxDetail): Set<number> {
   return new Set(ix.members.map((m) => m.asn))
@@ -74,9 +83,9 @@ export function ixMetrics(ix: IxDetail): IxMetrics {
   let nonOp = 0
   for (const m of ix.members) {
     total += m.speed
-    if (!m.op) nonOp++
-    if (m.v6 !== null) v6Asns.add(m.asn)
-    if (m.rs) rsAsns.add(m.asn)
+    if (!isOperational(m)) nonOp++
+    if (m.ipaddr6 !== null) v6Asns.add(m.asn)
+    if (m.is_rs_peer) rsAsns.add(m.asn)
   }
   return {
     memberCount: asns.size,
@@ -94,12 +103,12 @@ export function ixMetrics(ix: IxDetail): IxMetrics {
 
 /**
  * The keys a network counts under for a field: its stated value(s), or [NOT_STATED] when
- * the field is null / an empty list, or the NetInfo is missing. 't' (info_types) is
- * multi-choice; repeated types are counted once.
+ * the field is null / an empty list, or the NetInfo is missing. info_types is multi-choice;
+ * repeated types are counted once.
  */
 export function fieldKeys(info: NetInfo | undefined, field: CompositionField): string[] {
-  if (field === 't') {
-    const types = info?.t ?? []
+  if (field === 'info_types') {
+    const types = info?.info_types ?? []
     return types.length === 0 ? [NOT_STATED] : [...new Set(types)]
   }
   return [info?.[field] ?? NOT_STATED]
@@ -129,18 +138,29 @@ export function statedOnly(c: Composition): Composition {
   return { entries, base, multiValued: c.multiValued }
 }
 
+/**
+ * One ASN -> NetInfo lookup from the `networks` maps of several loaded files. Every file comes
+ * from the same export, so an ASN found in two of them has the same info in both; the first is kept.
+ * An ASN in none of them stays absent and shows as "Not stated".
+ */
+export function mergeNetworks(maps: Networks[]): Networks {
+  const out: Networks = {}
+  for (const m of maps) for (const [asn, info] of Object.entries(m)) out[asn] ??= info
+  return out
+}
+
 /** Split a set of ASNs by a NetInfo field. */
 export function compositionOf(
   asns: Iterable<number>,
-  nets: NetsFile,
+  nets: Networks,
   field: CompositionField,
 ): Composition {
   const keys = [...asns].map((asn) => fieldKeys(nets[String(asn)], field))
-  return tally(keys, field === 't')
+  return tally(keys, field === 'info_types')
 }
 
 /** Split an IX's distinct ASNs by a NetInfo field. */
-export function compositionBy(ix: IxDetail, nets: NetsFile, field: CompositionField): Composition {
+export function compositionBy(ix: IxDetail, nets: Networks, field: CompositionField): Composition {
   return compositionOf(distinctAsns(ix), nets, field)
 }
 

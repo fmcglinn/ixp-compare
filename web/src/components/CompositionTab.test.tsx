@@ -43,11 +43,11 @@ describe('CompositionTab grouped bars', () => {
     const a = makeIx(1, [port(65001), port(65002)])
     const b = makeIx(2, [port(65001), port(65003), port(65004), port(65005)])
     const nets = {
-      '65001': net([1, 2], { p: 'Open' }),
-      '65002': net([1], { p: 'Selective' }),
-      '65003': net([2], { p: 'Open' }),
-      '65004': net([2], { p: 'Open' }),
-      '65005': net([2]),
+      '65001': net({ policy_general: 'Open' }),
+      '65002': net({ policy_general: 'Selective' }),
+      '65003': net({ policy_general: 'Open' }),
+      '65004': net({ policy_general: 'Open' }),
+      '65005': net(),
     }
     render(<CompositionTab ixs={[a, b]} nets={nets} />)
     grouped()
@@ -63,9 +63,9 @@ describe('CompositionTab grouped bars', () => {
 describe('CompositionTab traffic level', () => {
   const ix = makeIx(1, [port(1), port(2), port(3)])
   const nets = {
-    1: net([1], { tr: '100-1000Mbps' }),
-    2: net([1], { tr: '100-1000Mbps' }),
-    3: net([1], { tr: null }),
+    1: net({ info_traffic: '100-1000Mbps' }),
+    2: net({ info_traffic: '100-1000Mbps' }),
+    3: net({ info_traffic: null }),
   }
 
   test('ranges read with spaced units in the bars and the stacked bar', () => {
@@ -83,8 +83,8 @@ describe('CompositionTab traffic level', () => {
 describe('CompositionTab chart style toggle', () => {
   const ix = makeIx(1, [port(1), port(2)])
   const nets = {
-    1: net([1], { t: ['NSP', 'Content'], p: 'Open' }),
-    2: net([1], { t: ['NSP'], p: 'Selective' }),
+    1: net({ info_types: ['NSP', 'Content'], policy_general: 'Open' }),
+    2: net({ info_types: ['NSP'], policy_general: 'Selective' }),
   }
 
   test('Stacked is the default: a 100% bar per IX for every field, network type by listings', () => {
@@ -118,10 +118,10 @@ describe('CompositionTab chart style toggle', () => {
 describe('CompositionTab hide Not stated', () => {
   const ix = makeIx(1, [port(1), port(2), port(3), port(4)])
   const nets = {
-    1: net([1], { p: 'Open' }),
-    2: net([1], { p: 'Open' }),
-    3: net([1], { p: 'Selective' }),
-    4: net([1]),
+    1: net({ policy_general: 'Open' }),
+    2: net({ policy_general: 'Open' }),
+    3: net({ policy_general: 'Selective' }),
+    4: net(),
   }
 
   test('hidden by default: each % is over the networks that state the field', () => {
@@ -153,9 +153,9 @@ describe('CompositionTab line mode', () => {
     const a = makeIx(1, [port(1), port(2)])
     const b = makeIx(2, [port(1), port(3)])
     const nets = {
-      1: net([1, 2], { p: 'Open', tr: '1-5Gbps' }),
-      2: net([1], { p: 'Selective', tr: '5-10Gbps' }),
-      3: net([2], { p: 'Open', tr: '1-5Gbps' }),
+      1: net({ policy_general: 'Open', info_traffic: '1-5Gbps' }),
+      2: net({ policy_general: 'Selective', info_traffic: '5-10Gbps' }),
+      3: net({ policy_general: 'Open', info_traffic: '1-5Gbps' }),
     }
     const { container } = render(<CompositionTab ixs={[a, b]} nets={nets} />)
     lines()

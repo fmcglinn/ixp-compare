@@ -1,7 +1,7 @@
 // Comparing the networks in any number of facilities, and how many of them are on each
-// selected IX. A network is in a facility only when PeeringDB has a netfac for it (facs.json).
+// selected IX. A network is in a facility only when PeeringDB has a netfac for it (fac/<id>.json).
 // Facilities are matched by PeeringDB facility id and networks by ASN, never by name or location.
-import type { FacEntry, IxDetail } from '../data/types'
+import type { FacDetail, FacIndexEntry, IxDetail } from '../data/types'
 import { distinctAsns, pctOf } from './metrics'
 import { groupIntersections, type Intersection } from './overlap'
 import type { SuggestionReason } from './suggest'
@@ -23,12 +23,12 @@ export interface FacOverlap {
 const byNumber = (a: number, b: number) => a - b
 
 /** If the same facility is given twice, the first copy is used. */
-function uniqueFacs(facs: FacEntry[]): FacEntry[] {
+function uniqueFacs(facs: FacDetail[]): FacDetail[] {
   const seen = new Set<number>()
   return facs.filter((f) => !seen.has(f.id) && seen.add(f.id))
 }
 
-export function facOverlap(facs: FacEntry[]): FacOverlap {
+export function facOverlap(facs: FacDetail[]): FacOverlap {
   const unique = uniqueFacs(facs)
   const ids = unique.map((f) => f.id)
   /** ASN -> the facilities it is in, in the order given. */
@@ -91,7 +91,7 @@ export function facSlot(i: number): string {
 }
 
 export interface FacSuggestion {
-  fac: FacEntry
+  fac: FacIndexEntry
   reasons: SuggestionReason[]
 }
 
@@ -100,7 +100,7 @@ export interface FacSuggestion {
  * both stated by PeeringDB itself: exact city AND country equality (both non-null), or the same
  * campus id. No fuzzy, substring or case-folded matching. Most networks first, then by name.
  */
-export function facMetroSuggestions(facs: FacEntry[], selectedIds: number[]): FacSuggestion[] {
+export function facMetroSuggestions(facs: FacIndexEntry[], selectedIds: number[]): FacSuggestion[] {
   const selectedSet = new Set(selectedIds)
   const selected = facs.filter((f) => selectedSet.has(f.id))
   const out: FacSuggestion[] = []
@@ -117,11 +117,11 @@ export function facMetroSuggestions(facs: FacEntry[], selectedIds: number[]): Fa
     if (campuses.size > 0) reasons.push({ rule: 'shared-campus', campusIds: [...campuses].sort((a, b) => a - b) })
     if (reasons.length > 0) out.push({ fac: cand, reasons })
   }
-  return out.sort((a, b) => b.fac.asns.length - a.fac.asns.length || a.fac.name.localeCompare(b.fac.name, 'en'))
+  return out.sort((a, b) => b.fac.net_count - a.fac.net_count || a.fac.name.localeCompare(b.fac.name, 'en'))
 }
 
 export interface IxFacSuggestion {
-  fac: FacEntry
+  fac: FacIndexEntry
   /** The given IXs that list this facility, in the order given. */
   ixIds: number[]
 }
@@ -131,7 +131,7 @@ export interface IxFacSuggestion {
  * ones. This is not a metro: a regional IX lists facilities in several cities or countries.
  * Listed by the most of the IXs first, then most networks, then by name.
  */
-export function ixFacSuggestions(facs: FacEntry[], ixs: IxDetail[], selectedIds: number[]): IxFacSuggestion[] {
+export function ixFacSuggestions(facs: FacIndexEntry[], ixs: IxDetail[], selectedIds: number[]): IxFacSuggestion[] {
   const byId = new Map(facs.map((f) => [f.id, f]))
   const picked = new Set(selectedIds)
   const listedBy = new Map<number, number[]>()
@@ -147,7 +147,7 @@ export function ixFacSuggestions(facs: FacEntry[], ixs: IxDetail[], selectedIds:
     .sort(
       (a, b) =>
         b.ixIds.length - a.ixIds.length ||
-        b.fac.asns.length - a.fac.asns.length ||
+        b.fac.net_count - a.fac.net_count ||
         a.fac.name.localeCompare(b.fac.name, 'en'),
     )
 }
@@ -156,11 +156,11 @@ export function ixFacSuggestions(facs: FacEntry[], ixs: IxDetail[], selectedIds:
  * Substring search (case-insensitive) over a facility's name, city, country and operator.
  * Facilities with the most networks come first.
  */
-export function searchFacs(facs: FacEntry[], query: string, limit = 30): FacEntry[] {
+export function searchFacs(facs: FacIndexEntry[], query: string, limit = 30): FacIndexEntry[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
   return facs
     .filter((f) => [f.name, f.city, f.country, f.org].some((v) => v !== null && v.toLowerCase().includes(q)))
-    .sort((x, y) => y.asns.length - x.asns.length || x.name.localeCompare(y.name, 'en'))
+    .sort((x, y) => y.net_count - x.net_count || x.name.localeCompare(y.name, 'en'))
     .slice(0, limit)
 }

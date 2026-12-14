@@ -1,5 +1,5 @@
-// Shapes of the static JSON written by sync/export.py.
-// Values come straight from PeeringDB. Fields that are empty in PeeringDB are null,
+// Shapes of the static JSON written by sync/export.py under data/v1/, as described by the JSON
+// Schemas in sync/schema/v1/. Values and field names come straight from PeeringDB. Fields that are empty in PeeringDB are null,
 // and the UI renders null as "Not stated".
 
 export interface IxIndexEntry {
@@ -8,31 +8,41 @@ export interface IxIndexEntry {
   name_long: string | null
   city: string | null
   country: string | null
-  region: string | null
+  region_continent: string | null
   /** Campus ids of the facilities this IX is present in (PeeringDB fac.campus_id). */
   campus_ids: number[]
   /** Distinct ASNs with a netixlan on this IX (computed by the exporter). */
   net_count: number
 }
 
+/** What a network states about itself in PeeringDB. */
 export interface NetInfo {
-  /** name */
-  n: string
-  /** info_types: PeeringDB multi-choice network types. An empty array means not stated.
+  name: string
+  /** PeeringDB multi-choice network types. An empty array means not stated.
    *  A network can carry several types (e.g. ["NSP","Cable/DSL/ISP"]). */
-  t: string[]
-  /** policy_general */
-  p: string | null
-  /** info_scope */
-  s: string | null
-  /** info_traffic */
-  tr: string | null
-  /** ids of the IXs this network has a netixlan on */
-  ix: number[]
+  info_types: string[]
+  policy_general: string | null
+  info_scope: string | null
+  info_traffic: string | null
 }
 
-/** Keyed by ASN as a string, since JSON object keys are strings. */
-export type NetsFile = Record<string, NetInfo>
+/** A network in a net/bucket/<n>.json file, with the IXs it is on. */
+export interface NetRecord extends NetInfo {
+  /** Ids of the IXs this network has a netixlan on, ascending. Empty when it has none. */
+  ix_ids: number[]
+}
+
+/**
+ * Network info keyed by ASN as a string, since JSON object keys are strings. An ASN with no
+ * live PeeringDB network record has no entry.
+ */
+export type Networks = Record<string, NetInfo>
+
+/** One net/bucket/<n>.json: every network whose ASN modulo 256 is n, keyed by ASN. */
+export type NetBucket = Record<string, NetRecord>
+
+/** net/membership.json: ASN -> ids of the IXs it is on, only for networks on at least one IX. */
+export type Membership = Record<string, number[]>
 
 export interface IxPrefix {
   protocol: 'IPv4' | 'IPv6'
@@ -49,26 +59,31 @@ export interface IxFacility {
   org: string | null
 }
 
-/** One facility in facs.json, with the networks that list it (PeeringDB netfac). */
-export interface FacEntry extends IxFacility {
-  /** Distinct ASNs of the networks with a netfac at this facility, ascending. May be empty. */
-  asns: number[]
+/** One facility in fac/index.json. */
+export interface FacIndexEntry extends IxFacility {
+  /** Distinct ASNs of the networks with a netfac at this facility. */
+  net_count: number
 }
 
-/** Every live PeeringDB facility, ordered by id. */
-export type FacsFile = FacEntry[]
+/** One fac/<id>.json: a facility with the networks that list it (PeeringDB netfac). */
+export interface FacDetail extends IxFacility {
+  /** Distinct ASNs of the networks with a netfac at this facility, ascending. May be empty. */
+  asns: number[]
+  /** Network info for those ASNs. */
+  networks: Networks
+}
 
 /** One PeeringDB netixlan row. An ASN with several ports appears more than once. */
 export interface IxMember {
   asn: number
   /** Port speed in Mbps, as stated in PeeringDB. */
   speed: number
-  v4: string | null
-  v6: string | null
-  /** is_rs_peer */
-  rs: boolean
-  /** operational */
-  op: boolean
+  ipaddr4: string | null
+  ipaddr6: string | null
+  is_rs_peer: boolean
+  operational: boolean
+  /** Deleted rows are not exported. */
+  status: 'ok' | 'not-operational'
 }
 
 export interface IxLan {
@@ -87,7 +102,7 @@ export interface IxDetail {
   name_long: string | null
   city: string | null
   country: string | null
-  region: string | null
+  region_continent: string | null
   media: string | null
   website: string | null
   url_stats: string | null
@@ -103,9 +118,13 @@ export interface IxDetail {
   prefixes: IxPrefix[]
   facilities: IxFacility[]
   members: IxMember[]
+  /** Network info for the member ASNs. */
+  networks: Networks
 }
 
 export interface MetaFile {
+  /** Version of the file layout; also in the path, data/v1/. */
+  format_version: 1
   /** ISO timestamp the export ran. */
   exported_at: string
   /** Most recent `updated` across synced objects, which is the effective data freshness. */

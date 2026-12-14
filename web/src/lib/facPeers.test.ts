@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { facMetroSuggestions, facOverlap, facSlot, ixFacSuggestions, ixGaps, searchFacs } from './facPeers'
 import type { IxFacility } from '../data/types'
-import { makeFac, makeIx, port } from './testFixtures'
+import { makeFac, makeFacEntry, makeIx, port } from './testFixtures'
 
 // Facility 1: AS1, AS2, AS3, AS4      Facility 2: AS3, AS4, AS5      Facility 3: AS4, AS6
 // IX 10: AS1, AS3 (two ports), AS9    IX 20: AS4, AS5
@@ -91,10 +91,10 @@ describe('facSlot', () => {
 
 describe('searchFacs', () => {
   const facs = [
-    makeFac(1, [1], { name: 'Alpha DC1', city: 'Metro', country: 'XX', org: 'Alpha Ltd' }),
-    makeFac(2, [1, 2, 3], { name: 'Beta Tower', city: 'Metro', country: 'XX', org: 'Beta Inc' }),
-    makeFac(3, [1, 2], { name: 'Gamma', city: 'Elsewhere', country: 'YY', org: null }),
-    makeFac(4, [1, 2], { name: 'Delta', city: null, country: 'YY', org: 'Alpha Ltd' }),
+    makeFacEntry(1, 1, { name: 'Alpha DC1', city: 'Metro', country: 'XX', org: 'Alpha Ltd' }),
+    makeFacEntry(2, 3, { name: 'Beta Tower', city: 'Metro', country: 'XX', org: 'Beta Inc' }),
+    makeFacEntry(3, 2, { name: 'Gamma', city: 'Elsewhere', country: 'YY', org: null }),
+    makeFacEntry(4, 2, { name: 'Delta', city: null, country: 'YY', org: 'Alpha Ltd' }),
   ]
   const ids = (q: string, limit?: number) => searchFacs(facs, q, limit).map((f) => f.id)
 
@@ -109,6 +109,11 @@ describe('searchFacs', () => {
     expect(ids('a')).toEqual([2, 4, 3, 1])
   })
 
+  test("ranks by the index's net_count", () => {
+    const ranked = [makeFacEntry(1, 5, { name: 'Small' }), makeFacEntry(2, 500, { name: 'Large' })]
+    expect(searchFacs(ranked, 'l').map((f) => f.id)).toEqual([2, 1])
+  })
+
   test('blank query finds nothing; limit caps the list', () => {
     expect(ids('  ')).toEqual([])
     expect(ids('a', 2)).toEqual([2, 4])
@@ -121,19 +126,29 @@ describe('searchFacs', () => {
 
 describe('facMetroSuggestions', () => {
   const facs = [
-    makeFac(1, [1, 2], { name: 'Base', city: 'Makati', country: 'PH', campus_id: 7 }),
-    makeFac(2, [1], { name: 'Same city', city: 'Makati', country: 'PH' }),
-    makeFac(3, [1, 2, 3], { name: 'Same campus', city: 'Taguig', country: 'PH', campus_id: 7 }),
-    makeFac(4, [1, 2], { name: 'City and campus', city: 'Makati', country: 'PH', campus_id: 7 }),
-    makeFac(5, [1, 2, 3, 4], { name: 'Near miss', city: 'Makati City', country: 'PH' }),
-    makeFac(6, [1], { name: 'Lower case', city: 'makati', country: 'PH' }),
-    makeFac(7, [1], { name: 'Other country', city: 'Makati', country: 'XX' }),
-    makeFac(8, [1], { name: 'No city', city: null, country: 'PH' }),
+    makeFacEntry(1, 2, { name: 'Base', city: 'Makati', country: 'PH', campus_id: 7 }),
+    makeFacEntry(2, 1, { name: 'Same city', city: 'Makati', country: 'PH' }),
+    makeFacEntry(3, 3, { name: 'Same campus', city: 'Taguig', country: 'PH', campus_id: 7 }),
+    makeFacEntry(4, 2, { name: 'City and campus', city: 'Makati', country: 'PH', campus_id: 7 }),
+    makeFacEntry(5, 4, { name: 'Near miss', city: 'Makati City', country: 'PH' }),
+    makeFacEntry(6, 1, { name: 'Lower case', city: 'makati', country: 'PH' }),
+    makeFacEntry(7, 1, { name: 'Other country', city: 'Makati', country: 'XX' }),
+    makeFacEntry(8, 1, { name: 'No city', city: null, country: 'PH' }),
   ]
   const ids = (sel: number[]) => facMetroSuggestions(facs, sel).map((s) => s.fac.id)
 
   test('exact city + country or shared campus only, most networks first', () => {
     expect(ids([1])).toEqual([3, 4, 2])
+  })
+
+  test("ranks by the index's net_count, then by name", () => {
+    const ranked = [
+      makeFacEntry(1, 1, { name: 'Base', city: 'Makati', country: 'PH' }),
+      makeFacEntry(2, 10, { name: 'B small', city: 'Makati', country: 'PH' }),
+      makeFacEntry(3, 900, { name: 'C large', city: 'Makati', country: 'PH' }),
+      makeFacEntry(4, 10, { name: 'A small', city: 'Makati', country: 'PH' }),
+    ]
+    expect(facMetroSuggestions(ranked, [1]).map((s) => s.fac.id)).toEqual([3, 4, 2])
   })
 
   test('labels which rule matched', () => {
@@ -154,15 +169,15 @@ describe('facMetroSuggestions', () => {
 })
 
 describe('ixFacSuggestions', () => {
-  const facs = [makeFac(1, [1]), makeFac(2, [1, 2]), makeFac(3, [1, 2, 3]), makeFac(4, [1])]
+  const facs = [makeFacEntry(1, 1), makeFacEntry(2, 2), makeFacEntry(3, 3), makeFacEntry(4, 1)]
   // An IX lists a facility without its networks.
   const at = (...ids: number[]): IxFacility[] => ids.map((id) => {
-    const { asns: _, ...fac } = facs[id - 1]
+    const { net_count: _, ...fac } = facs[id - 1]
     return fac
   })
   const ixA = makeIx(10, [], { facilities: at(1, 2, 3) })
   const ixB = makeIx(20, [], { facilities: at(2, 4) })
-  // a facility no longer in facs.json is skipped
+  // a facility not in the facility index is skipped
   const ixC = makeIx(30, [], { facilities: [{ ...at(4)[0], id: 99 }] })
 
   test("the IXs' facilities, most IXs first, then most networks; picked ones left out", () => {
@@ -172,6 +187,16 @@ describe('ixFacSuggestions', () => {
       [3, [10]],
       [4, [20]],
     ])
+  })
+
+  test("among facilities listed by as many IXs, the index's net_count ranks them", () => {
+    const ranked = [makeFacEntry(1, 3, { name: 'A' }), makeFacEntry(2, 300, { name: 'B' })]
+    const listed = ranked.map((f): IxFacility => {
+      const { net_count: _, ...fac } = f
+      return fac
+    })
+    const ix = makeIx(10, [], { facilities: listed })
+    expect(ixFacSuggestions(ranked, [ix], []).map((x) => x.fac.id)).toEqual([2, 1])
   })
 
   test('no IX: nothing', () => {
