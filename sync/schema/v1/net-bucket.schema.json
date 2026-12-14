@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ixp.showroute.dev/data/v1/schema/net-bucket.schema.json",
+  "title": "Network bucket",
+  "description": "Networks keyed by ASN. Every live PeeringDB network is in exactly one bucket: file <n>.json holds the ASNs with ASN modulo 256 equal to n.",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^[1-9][0-9]*$"
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/network_record"
+  },
+  "$defs": {
+    "network_record": {
+      "description": "A network, with the IXs it is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "info_types",
+        "policy_general",
+        "info_scope",
+        "info_traffic",
+        "ix_ids"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "PeeringDB net.name."
+        },
+        "info_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "PeeringDB net.info_types, one entry per type the network states. Empty when it states none."
+        },
+        "policy_general": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB net.policy_general."
+        },
+        "info_scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB net.info_scope."
+        },
+        "info_traffic": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB net.info_traffic."
+        },
+        "ix_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Ids of the IXs this network has a netixlan on, ascending. Empty when it has none."
+        }
+      }
+    }
+  }
+}

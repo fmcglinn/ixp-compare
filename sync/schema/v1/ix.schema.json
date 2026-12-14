@@ -1,0 +1,427 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ixp.showroute.dev/data/v1/schema/ix.schema.json",
+  "title": "IX",
+  "description": "One IX: its details, LANs, prefixes, facilities, member ports and its members' network info.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "name_long",
+    "city",
+    "country",
+    "region_continent",
+    "media",
+    "website",
+    "url_stats",
+    "service_level",
+    "terms",
+    "proto_unicast",
+    "proto_multicast",
+    "proto_ipv6",
+    "org",
+    "created",
+    "updated",
+    "ixlans",
+    "prefixes",
+    "facilities",
+    "members",
+    "networks"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "description": "PeeringDB ix.id."
+    },
+    "name": {
+      "type": "string",
+      "description": "PeeringDB ix.name."
+    },
+    "name_long": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.name_long."
+    },
+    "city": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.city."
+    },
+    "country": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.country."
+    },
+    "region_continent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.region_continent."
+    },
+    "media": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.media."
+    },
+    "website": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.website."
+    },
+    "url_stats": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.url_stats."
+    },
+    "service_level": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.service_level."
+    },
+    "terms": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.terms."
+    },
+    "proto_unicast": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "PeeringDB ix.proto_unicast."
+    },
+    "proto_multicast": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "PeeringDB ix.proto_multicast."
+    },
+    "proto_ipv6": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "PeeringDB ix.proto_ipv6."
+    },
+    "org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Name of the IX's organisation (PeeringDB org.name)."
+    },
+    "created": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.created."
+    },
+    "updated": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PeeringDB ix.updated."
+    },
+    "ixlans": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ixlan"
+      },
+      "description": "The IX's LANs, ordered by id."
+    },
+    "prefixes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/prefix"
+      },
+      "description": "Peering LAN prefixes."
+    },
+    "facilities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/facility"
+      },
+      "description": "The facilities this IX lists, ordered by name."
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/member"
+      },
+      "description": "Every port on this IX, ordered by ASN."
+    },
+    "networks": {
+      "type": "object",
+      "description": "Network info for this IX's member ASNs, keyed by ASN. An ASN with no live PeeringDB network record has no entry.",
+      "propertyNames": {
+        "pattern": "^[1-9][0-9]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/network"
+      }
+    }
+  },
+  "$defs": {
+    "ixlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "mtu",
+        "dot1q_support",
+        "rs_asn",
+        "arp_sponge",
+        "ixf_ixp_member_list_url_visible"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "PeeringDB ixlan.id."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB ixlan.name."
+        },
+        "mtu": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "PeeringDB ixlan.mtu."
+        },
+        "dot1q_support": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "PeeringDB ixlan.dot1q_support."
+        },
+        "rs_asn": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "PeeringDB ixlan.rs_asn. Null when it is empty or 0."
+        },
+        "arp_sponge": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB ixlan.arp_sponge."
+        },
+        "ixf_ixp_member_list_url_visible": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB ixlan.ixf_ixp_member_list_url_visible."
+        }
+      }
+    },
+    "prefix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "prefix"
+      ],
+      "properties": {
+        "protocol": {
+          "enum": [
+            "IPv4",
+            "IPv6"
+          ],
+          "description": "PeeringDB ixpfx.protocol."
+        },
+        "prefix": {
+          "type": "string",
+          "description": "PeeringDB ixpfx.prefix."
+        }
+      }
+    },
+    "facility": {
+      "description": "A PeeringDB facility.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "city",
+        "country",
+        "campus_id",
+        "campus",
+        "org"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "PeeringDB fac.id."
+        },
+        "name": {
+          "type": "string",
+          "description": "PeeringDB fac.name."
+        },
+        "city": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB fac.city."
+        },
+        "country": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB fac.country."
+        },
+        "campus_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "PeeringDB fac.campus_id."
+        },
+        "campus": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Name of that campus (PeeringDB campus.name)."
+        },
+        "org": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Name of the facility's organisation (PeeringDB org.name)."
+        }
+      }
+    },
+    "member": {
+      "description": "One PeeringDB netixlan row: one port. An ASN with several ports appears more than once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asn",
+        "speed",
+        "ipaddr4",
+        "ipaddr6",
+        "is_rs_peer",
+        "operational",
+        "status"
+      ],
+      "properties": {
+        "asn": {
+          "type": "integer",
+          "description": "PeeringDB netixlan.asn."
+        },
+        "speed": {
+          "type": "integer",
+          "description": "PeeringDB netixlan.speed: port speed in Mbit/s."
+        },
+        "ipaddr4": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB netixlan.ipaddr4."
+        },
+        "ipaddr6": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB netixlan.ipaddr6."
+        },
+        "is_rs_peer": {
+          "type": "boolean",
+          "description": "PeeringDB netixlan.is_rs_peer."
+        },
+        "operational": {
+          "type": "boolean",
+          "description": "PeeringDB netixlan.operational."
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "not-operational"
+          ],
+          "description": "PeeringDB netixlan.status. Deleted rows are not exported."
+        }
+      }
+    },
+    "network": {
+      "description": "What a network states about itself in PeeringDB. Null means the field is empty there.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "info_types",
+        "policy_general",
+        "info_scope",
+        "info_traffic"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "PeeringDB net.name."
+        },
+        "info_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "PeeringDB net.info_types, one entry per type the network states. Empty when it states none."
+        },
+        "policy_general": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB net.policy_general."
+        },
+        "info_scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB net.info_scope."
+        },
+        "info_traffic": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PeeringDB net.info_traffic."
+        }
+      }
+    }
+  }
+}
