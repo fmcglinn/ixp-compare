@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ixp.showroute.dev/data/v1/schema/fac-index.schema.json",
+  "title": "Facility index",
+  "description": "Every live facility, ordered by id.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "name",
+      "city",
+      "country",
+      "campus_id",
+      "campus",
+      "org",
+      "net_count"
+    ],
+    "properties": {
+      "id": {
+        "type": "integer",
+        "description": "PeeringDB fac.id."
+      },
+      "name": {
+        "type": "string",
+        "description": "PeeringDB fac.name."
+      },
+      "city": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "PeeringDB fac.city."
+      },
+      "country": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "PeeringDB fac.country."
+      },
+      "campus_id": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "PeeringDB fac.campus_id."
+      },
+      "campus": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of that campus (PeeringDB campus.name)."
+      },
+      "org": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the facility's organisation (PeeringDB org.name)."
+      },
+      "net_count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Distinct ASNs of the networks that list this facility. When it is 0 there is no fac/<id>.json for the facility."
+      }
+    }
+  }
+}

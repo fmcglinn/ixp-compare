@@ -11,13 +11,13 @@ const comp = (pairs: [string, number][]): Composition => ({
 describe('sharedKeyOrder', () => {
   it('orders traffic by PeeringDB enum order, Not stated last, unknown values after the enum', () => {
     const c = comp([['1-5Tbps', 50], [NOT_STATED, 99], ['0-20Mbps', 1], ['weird', 70], ['5-10Gbps', 10]])
-    expect(sharedKeyOrder([c], 'tr')).toEqual(['0-20Mbps', '5-10Gbps', '1-5Tbps', 'weird', NOT_STATED])
+    expect(sharedKeyOrder([c], 'info_traffic')).toEqual(['0-20Mbps', '5-10Gbps', '1-5Tbps', 'weird', NOT_STATED])
   })
 
   it('orders other fields by total count across IXs', () => {
     const a = comp([['Open', 5], ['Selective', 3], [NOT_STATED, 50]])
     const b = comp([['Selective', 4]])
-    expect(sharedKeyOrder([a, b], 'p')).toEqual(['Selective', 'Open', NOT_STATED])
+    expect(sharedKeyOrder([a, b], 'policy_general')).toEqual(['Selective', 'Open', NOT_STATED])
   })
 })
 
@@ -40,17 +40,17 @@ describe('trafficLabel', () => {
 
 describe('valueSlot / stackOrder', () => {
   it('gives each known value a fixed slot, whatever else is selected', () => {
-    expect(valueSlot('p', 'Open')).toBe(1)
-    expect(valueSlot('p', 'No')).toBe(4)
-    expect(valueSlot('t', 'Cable/DSL/ISP')).toBe(1)
-    expect(valueSlot('t', 'Government')).toBeNull()
-    expect(valueSlot('s', 'Not Disclosed')).toBeNull()
-    expect(valueSlot('p', NOT_STATED)).toBeNull()
-    expect(valueSlot('p', 'Something new')).toBeNull()
+    expect(valueSlot('policy_general', 'Open')).toBe(1)
+    expect(valueSlot('policy_general', 'No')).toBe(4)
+    expect(valueSlot('info_types', 'Cable/DSL/ISP')).toBe(1)
+    expect(valueSlot('info_types', 'Government')).toBeNull()
+    expect(valueSlot('info_scope', 'Not Disclosed')).toBeNull()
+    expect(valueSlot('policy_general', NOT_STATED)).toBeNull()
+    expect(valueSlot('policy_general', 'Something new')).toBeNull()
   })
 
   it('stacks coloured values in slot order, then grey ones in the shared order', () => {
     const shared = ['Selective', 'Something new', 'Open', NOT_STATED]
-    expect(stackOrder('p', shared)).toEqual(['Open', 'Selective', 'Something new', NOT_STATED])
+    expect(stackOrder('policy_general', shared)).toEqual(['Open', 'Selective', 'Something new', NOT_STATED])
   })
 })

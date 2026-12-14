@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AsnTab } from './components/AsnTab'
 import { ErrorBox, Loading } from './components/common'
 import { CompositionTab } from './components/CompositionTab'
@@ -8,9 +8,22 @@ import { Footer } from './components/Footer'
 import { IxPicker } from './components/IxPicker'
 import { OverlapTab } from './components/OverlapTab'
 import { OverviewTab } from './components/OverviewTab'
-import { loadFacs, loadIndex, loadMeta, loadNets, useIxDetails, useResource } from './data/load'
+import {
+  loadFacIndex,
+  loadIndex,
+  loadMembership,
+  loadMeta,
+  loadNetBucket,
+  type Resource,
+  useDetails,
+  useFacDetails,
+  useIxDetails,
+  useResource,
+} from './data/load'
+import type { NetRecord } from './data/types'
 import { ThemeToggle } from './components/ThemeToggle'
 import { IxOrderProvider } from './components/ixOrder'
+import { mergeNetworks } from './lib/metrics'
 import { parseUrlState, serializeUrlState } from './lib/urlState'
 
 const TABS = [
@@ -24,7 +37,6 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]['id']
 
-const NEEDS_NETS: ReadonlySet<TabId> = new Set(['overlap', 'composition', 'facpeers', 'asn'])
 /** Tabs with something to show before any IX is selected. */
 const WORKS_WITHOUT_IX: ReadonlySet<TabId> = new Set(['facpeers', 'asn'])
 
@@ -44,9 +56,11 @@ function App() {
 
   const index = useResource(loadIndex)
   const meta = useResource(loadMeta)
-  const nets = useResource(loadNets, NEEDS_NETS.has(tab))
-  const facs = useResource(loadFacs, tab === 'facpeers')
   const details = useIxDetails(selected)
+  const facIndex = useResource(loadFacIndex, tab === 'facpeers')
+  const facDetails = useFacDetails(tab === 'facpeers' ? facIds : [])
+  const membership = useResource(loadMembership, tab === 'asn')
+  const bucket = useDetails(tab === 'asn' && asn !== null ? [asn] : [], loadNetBucket)
 
   useEffect(() => {
     const qs = serializeUrlState({ ix: selected, fac: facIds, asn, tab: tab === 'overview' ? null : tab })
@@ -56,7 +70,21 @@ function App() {
   }, [selected, facIds, asn, tab])
 
   const ready = details.loading.length === 0
-  const ixs = details.ixs
+  const ixs = details.items
+  // Network info comes with each IX and facility file, for its own ASNs. Only the files on screen
+  // are loaded, so this covers every ASN a tab shows.
+  const nets = useMemo(
+    () => mergeNetworks([...ixs.map((ix) => ix.networks), ...facDetails.items.map((f) => f.networks)]),
+    [ixs, facDetails.items],
+  )
+  // The entered network's own record, from its bucket; null when the bucket has no entry for it.
+  const record = useMemo((): Resource<NetRecord | null> => {
+    if (asn === null) return { status: 'idle' }
+    const error = bucket.errors[0]
+    if (error) return { status: 'error', error: error.error }
+    const file = bucket.items[0]
+    return file ? { status: 'ok', value: file[String(asn)] ?? null } : { status: 'loading' }
+  }, [asn, bucket])
 
   function body() {
     if (!WORKS_WITHOUT_IX.has(tab) && selected.length === 0)
@@ -70,20 +98,35 @@ function App() {
         return <OverlapTab ixs={ixs} nets={nets} />
       case 'facilities':
         return <FacilitiesTab ixs={ixs} />
-      case 'facpeers':
-        if (facs.status === 'error') return <ErrorBox>Could not load facility data: {facs.error}</ErrorBox>
-        if (facs.status !== 'ok') return <Loading what="facility data (facs.json, ~1 MB)" />
-        return (
-          <FacilityPeersTab ixs={ixs} nets={nets} facs={facs.value} selected={facIds} onChange={setFacIds} />
-        )
       case 'composition':
+        return <CompositionTab ixs={ixs} nets={nets} />
+      case 'facpeers':
+        if (facIndex.status === 'error')
+          return <ErrorBox>Could not load the facility list: {facIndex.error}</ErrorBox>
+        if (facIndex.status !== 'ok') return <Loading what="the facility list" />
+        return (
+          <FacilityPeersTab
+            ixs={ixs}
+            nets={nets}
+            facs={facIndex.value}
+            details={facDetails}
+            selected={facIds}
+            onChange={setFacIds}
+          />
+        )
       case 'asn':
-        if (nets.status === 'error') return <ErrorBox>Could not load network data: {nets.error}</ErrorBox>
-        if (nets.status !== 'ok') return <Loading what="network data (nets.json, ~4 MB)" />
-        return tab === 'composition' ? (
-          <CompositionTab ixs={ixs} nets={nets.value} />
-        ) : (
-          <AsnTab ixs={ixs} nets={nets.value} asn={asn} onAsnChange={setAsn} />
+        if (membership.status === 'error')
+          return <ErrorBox>Could not load IX membership: {membership.error}</ErrorBox>
+        if (membership.status !== 'ok') return <Loading what="IX membership" />
+        return (
+          <AsnTab
+            ixs={ixs}
+            nets={nets}
+            membership={membership.value}
+            record={record}
+            asn={asn}
+            onAsnChange={setAsn}
+          />
         )
     }
   }

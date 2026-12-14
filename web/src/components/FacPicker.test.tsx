@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
-import { makeFac } from '../lib/testFixtures'
+import { facEntry, makeFac } from '../lib/testFixtures'
 import { MAX_FACS } from '../lib/urlState'
 import { FacPicker } from './FacPicker'
 
@@ -8,7 +8,7 @@ describe('FacPicker selection limit', () => {
   const facs = [
     makeFac(1, [65001], { name: 'Alpha DC', city: 'Metro', country: 'XX' }),
     makeFac(2, [65002], { name: 'Beta Tower', city: 'Metro', country: 'XX' }),
-  ]
+  ].map(facEntry)
   // Ids that are not in the list: the picker shows them as "Facility <id>".
   const others = (n: number) => Array.from({ length: n }, (_, i) => 5000 + i)
 

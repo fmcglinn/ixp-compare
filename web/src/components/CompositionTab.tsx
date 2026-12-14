@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { IxDetail, NetsFile } from '../data/types'
+import type { IxDetail, Networks } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { countOf, fmtInt } from '../lib/format'
 import {
@@ -20,14 +20,13 @@ import { StackedMix, type MixRow, type MixSegment } from './StackedMix'
 
 // Titles say "Members by …": every figure here is what member networks state about themselves,
 // not a property of the IX.
-const FIELDS: { field: CompositionField; title: string; pdb: string; noun: string; note?: string }[] = [
-  { field: 't', title: 'Members by network type', pdb: 'info_types', noun: 'type' },
-  { field: 'p', title: 'Members by peering policy', pdb: 'policy_general', noun: 'policy' },
-  { field: 's', title: 'Members by geographic scope', pdb: 'info_scope', noun: 'scope' },
+const FIELDS: { field: CompositionField; title: string; noun: string; note?: string }[] = [
+  { field: 'info_types', title: 'Members by network type', noun: 'type' },
+  { field: 'policy_general', title: 'Members by peering policy', noun: 'policy' },
+  { field: 'info_scope', title: 'Members by geographic scope', noun: 'scope' },
   {
-    field: 'tr',
+    field: 'info_traffic',
     title: 'Members by their own traffic level',
-    pdb: 'info_traffic',
     noun: 'range',
     note: 'The traffic level each member states for its whole network in PeeringDB. It is not traffic at this IX: PeeringDB records it per network, not per IX.',
   },
@@ -94,10 +93,10 @@ function stackSegments(field: CompositionField, c: Composition): MixSegment[] {
 }
 
 /** Display text for a value: traffic ranges get spaced units; every other value is shown as stated. */
-const keyText = (field: CompositionField, k: string) => (field === 'tr' ? trafficLabel(k) : k)
+const keyText = (field: CompositionField, k: string) => (field === 'info_traffic' ? trafficLabel(k) : k)
 const keyLabel = (field: CompositionField, k: string) => (k === NOT_STATED ? <NotStated /> : keyText(field, k))
 
-export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile }) {
+export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: Networks }) {
   const ids = ixs.map((ix) => ix.id)
   const ordOf = useIxOrdinal(ixs)
   const data = useMemo(
@@ -220,7 +219,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
         const lineKeys = f.order
         return (
           <div key={f.field} className="comp-field">
-            <h4 title={`PeeringDB field: ${f.pdb}`}>{f.title}</h4>
+            <h4 title={`PeeringDB field: ${f.field}`}>{f.title}</h4>
             {f.note && <p className="note">{f.note}</p>}
             {multi && (
               <p className="note">
@@ -234,7 +233,7 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
                 keys={lineKeys}
                 labels={new Map(lineKeys.map((k) => [k, keyText(f.field, k)]))}
                 // Only traffic ranges are a scale; other values are unordered, so they stay dots.
-                connect={(k) => f.field === 'tr' && TRAFFIC_ORDER.includes(k)}
+                connect={(k) => f.field === 'info_traffic' && TRAFFIC_ORDER.includes(k)}
                 unit="network"
                 label={`${f.title}, % of members per IX`}
                 series={ixs.map((ix, i) => ({
@@ -250,11 +249,11 @@ export function CompositionTab({ ixs, nets }: { ixs: IxDetail[]; nets: NetsFile 
             ) : stacked ? (
               <StackedMix
                 // Traffic is a scale, low to high; the other fields get a fixed colour per value.
-                keys={f.field === 'tr' ? f.order : stackOrder(f.field, f.order)}
+                keys={f.field === 'info_traffic' ? f.order : stackOrder(f.field, f.order)}
                 labels={new Map(f.order.map((k) => [k, keyText(f.field, k)]))}
                 // Not stated, and any traffic value outside PeeringDB's ranges, sits off the scale.
                 neutralKeys={f.order.filter((k) => !TRAFFIC_ORDER.includes(k))}
-                slotOf={f.field === 'tr' ? undefined : (k) => valueSlot(f.field, k)}
+                slotOf={f.field === 'info_traffic' ? undefined : (k) => valueSlot(f.field, k)}
                 noun={f.noun}
                 legendLabel={`${f.title} colours`}
                 unit={multi ? 'listing' : 'network'}

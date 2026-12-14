@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { IxDetail, NetsFile } from '../data/types'
+import type { Resource } from '../data/load'
+import type { IxDetail, Membership, NetRecord, Networks } from '../data/types'
 import { asnView, type AsnIxView } from '../lib/asnView'
 import type { CsvCell } from '../lib/csv'
 import { fmtInt } from '../lib/format'
@@ -7,19 +8,24 @@ import { fieldKeys, NOT_STATED } from '../lib/metrics'
 import { parseAsn } from '../lib/urlState'
 import { sharedKeyOrder } from '../lib/compositionOrder'
 import { useIxOrdinal } from '../lib/ixOrderContext'
-import { AsnLink, CsvButton, IxLink, NotStated, SectionHead, ScrollBox } from './common'
+import { AsnLink, CsvButton, ErrorBox, IxLink, Loading, NotStated, SectionHead, ScrollBox } from './common'
 import { GroupedBars, type BarGroup } from './GroupedBars'
 import { IxSwatch } from './ixOrder'
 import { ReachBars } from './ReachBars'
 
 const cellText = (v: string) => (v === NOT_STATED ? <NotStated /> : v)
 
-function NewReachList({ view, ix, nets }: { view: AsnIxView; ix: IxDetail; nets: NetsFile }) {
+function NewReachList({ view, ix, nets }: { view: AsnIxView; ix: IxDetail; nets: Networks }) {
   const [open, setOpen] = useState(false)
   const rows = () =>
     view.newReach.map((asn) => {
       const info = nets[String(asn)]
-      return { asn, name: info?.n ?? NOT_STATED, type: fieldKeys(info, 't').join(', '), policy: fieldKeys(info, 'p')[0] }
+      return {
+        asn,
+        name: info?.name ?? NOT_STATED,
+        type: fieldKeys(info, 'info_types').join(', '),
+        policy: fieldKeys(info, 'policy_general')[0],
+      }
     })
   return (
     <div className="reach">
@@ -69,17 +75,29 @@ function NewReachList({ view, ix, nets }: { view: AsnIxView; ix: IxDetail; nets:
 export function AsnTab({
   ixs,
   nets,
+  membership,
+  record,
   asn,
   onAsnChange,
 }: {
   ixs: IxDetail[]
-  nets: NetsFile
+  /** Network info for the members of the selected IXs. */
+  nets: Networks
+  membership: Membership
+  /** The entered ASN's network record from its bucket; null when PeeringDB has no such network. */
+  record: Resource<NetRecord | null>
   asn: number | null
   onAsnChange: (asn: number | null) => void
 }) {
   const [text, setText] = useState(asn === null ? '' : `AS${asn}`)
   const invalid = text.trim() !== '' && parseAsn(text) === null
-  const view = useMemo(() => (asn === null ? null : asnView(asn, nets, ixs)), [asn, nets, ixs])
+  const view = useMemo(
+    () =>
+      asn === null || record.status !== 'ok'
+        ? null
+        : asnView(asn, record.value ?? undefined, membership, ixs, nets),
+    [asn, record, membership, ixs, nets],
+  )
   const ids = ixs.map((ix) => ix.id)
   const ordOf = useIxOrdinal(ixs)
 
@@ -137,7 +155,11 @@ export function AsnTab({
         {invalid && <span className="error-inline">Not a valid ASN.</span>}
       </div>
 
-      {view === null && <p className="note">Enter your ASN to see what each selected IX would add.</p>}
+      {asn === null && <p className="note">Enter your ASN to see what each selected IX would add.</p>}
+      {asn !== null && record.status === 'loading' && <Loading what={`the network record for AS${asn}`} />}
+      {asn !== null && record.status === 'error' && (
+        <ErrorBox>Could not load the network record for AS{asn}: {record.error}</ErrorBox>
+      )}
 
       {view?.kind === 'unknown-asn' && (
         <div className="error" role="alert">
@@ -149,7 +171,7 @@ export function AsnTab({
       {view?.kind === 'ok' && (
         <>
           <p>
-            <AsnLink asn={view.asn} /> <strong>{view.net.n}</strong> — on{' '}
+            <AsnLink asn={view.asn} /> <strong>{view.net.name}</strong> — on{' '}
             <span className="num">{fmtInt(view.currentIxs.length)}</span> IX
             {view.currentIxs.length === 1 ? '' : 's'} today, reaching{' '}
             <span className="num">{fmtInt(view.peersReachable.size)}</span> networks there.

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ixp.showroute.dev/data/v1/schema/meta.schema.json",
+  "title": "Export metadata",
+  "description": "When the export ran and how fresh its data is.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "exported_at",
+    "data_updated",
+    "counts"
+  ],
+  "properties": {
+    "format_version": {
+      "const": 1,
+      "description": "Version of this file layout. It is also in the path: /data/v1/."
+    },
+    "exported_at": {
+      "type": "string",
+      "description": "When the export ran: ISO 8601, UTC."
+    },
+    "data_updated": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The most recent PeeringDB `updated` value across the exported objects."
+    },
+    "counts": {
+      "description": "How many of each object were exported.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ix",
+        "net",
+        "netixlan",
+        "fac",
+        "netfac"
+      ],
+      "properties": {
+        "ix": {
+          "type": "integer",
+          "description": "IXs."
+        },
+        "net": {
+          "type": "integer",
+          "description": "Networks."
+        },
+        "netixlan": {
+          "type": "integer",
+          "description": "Network ports on IXs."
+        },
+        "fac": {
+          "type": "integer",
+          "description": "Facilities."
+        },
+        "netfac": {
+          "type": "integer",
+          "description": "Network presences in facilities."
+        }
+      }
+    }
+  }
+}

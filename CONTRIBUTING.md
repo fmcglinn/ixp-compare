@@ -15,10 +15,13 @@ or a secret.
 | `sync/sync.sh` | Incremental PeeringDB sync, public-data check, then export |
 | `sync/pdb_sync.py` | The PeeringDB download: anonymous, and fails when the download fails |
 | `sync/check_public.py` | Fails if the SQLite holds data PeeringDB shows only to logged-in users |
-| `sync/export.py` | SQLite (django_peeringdb schema) → `web/public/data/*.json` |
-| `sync/tests/` | Tests for the three scripts above (pytest) |
+| `sync/export.py` | SQLite (django_peeringdb schema) → `web/public/data/v1/` |
+| `sync/schema/v1/` | The data contract: one JSON Schema per kind of exported file, copied into the export |
+| `sync/validate.py` | Fails if an exported file does not match its schema; runs after every export |
+| `sync/sizes.py` | Size of an export by kind of file, raw and gzipped; `make sizes-diff REF=<git ref>` compares two exporters |
+| `sync/tests/` | Tests for the scripts above (pytest) |
 | `sync/pyproject.toml`, `sync/uv.lock` | Python environment, every package pinned |
-| `web/` | Vite + React + TypeScript app; the data contract is `web/src/data/types.ts` |
+| `web/` | Vite + React + TypeScript app; `web/src/data/types.ts` mirrors the schema by hand |
 | `web/public/_headers` | Response headers for the deployed site, including the Content-Security-Policy |
 | `Makefile` | Setup, tests and checks; CI runs the same targets |
 | `wrangler.jsonc` | Cloudflare config: static assets from `web/dist`, no Worker script |

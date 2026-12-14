@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ixp.showroute.dev/data/v1/schema/ix-index.schema.json",
+  "title": "IX index",
+  "description": "Every live IX, ordered by id.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "name",
+      "name_long",
+      "city",
+      "country",
+      "region_continent",
+      "campus_ids",
+      "net_count"
+    ],
+    "properties": {
+      "id": {
+        "type": "integer",
+        "description": "PeeringDB ix.id."
+      },
+      "name": {
+        "type": "string",
+        "description": "PeeringDB ix.name."
+      },
+      "name_long": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "PeeringDB ix.name_long."
+      },
+      "city": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "PeeringDB ix.city."
+      },
+      "country": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "PeeringDB ix.country."
+      },
+      "region_continent": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "PeeringDB ix.region_continent."
+      },
+      "campus_ids": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        },
+        "description": "Campus ids of the facilities this IX lists, ascending."
+      },
+      "net_count": {
+        "type": "integer",
+        "description": "Distinct ASNs with a port on this IX."
+      }
+    }
+  }
+}

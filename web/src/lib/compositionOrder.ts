@@ -33,7 +33,7 @@ export function sharedKeyOrder(comps: Composition[], field?: CompositionField): 
   const totals = new Map<string, number>()
   for (const c of comps) for (const e of c.entries) totals.set(e.key, (totals.get(e.key) ?? 0) + e.count)
   const rank = (k: string) => {
-    const i = field === 'tr' ? TRAFFIC_ORDER.indexOf(k) : -1
+    const i = field === 'info_traffic' ? TRAFFIC_ORDER.indexOf(k) : -1
     return i === -1 ? TRAFFIC_ORDER.length : i
   }
   return [...totals]
@@ -51,12 +51,12 @@ export function sharedKeyOrder(comps: Composition[], field?: CompositionField): 
  * segments sit side by side. Rarer values, "Not Disclosed" and anything new get grey (null).
  */
 const VALUE_SLOTS: Partial<Record<CompositionField, string[]>> = {
-  p: ['Open', 'Selective', 'Restrictive', 'No'],
-  t: [
+  policy_general: ['Open', 'Selective', 'Restrictive', 'No'],
+  info_types: [
     'Cable/DSL/ISP', 'NSP', 'Content', 'Enterprise', 'Network Services', 'Educational/Research',
     'Non-Profit', 'Route Server',
   ],
-  s: ['Regional', 'Europe', 'Asia Pacific', 'Global', 'North America', 'South America', 'Africa', 'Australia'],
+  info_scope: ['Regional', 'Europe', 'Asia Pacific', 'Global', 'North America', 'South America', 'Africa', 'Australia'],
 }
 
 export function valueSlot(field: CompositionField, key: string): number | null {

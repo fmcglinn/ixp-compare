@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import type { FacEntry, IxDetail } from '../data/types'
+import type { FacIndexEntry, IxDetail } from '../data/types'
 import { facMetroSuggestions, facSlot, ixFacSuggestions, searchFacs } from '../lib/facPeers'
 import { countOf, fmtInt, pdbFacUrl } from '../lib/format'
 import { reasonLabel } from '../lib/suggest'
@@ -19,7 +19,7 @@ function SuggestionGroup({
   /** The rule, in brackets after the link. */
   rule: ReactNode
   listLabel: string
-  items: { fac: FacEntry; why: string }[]
+  items: { fac: FacIndexEntry; why: string }[]
   onAdd: (id: number) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -35,7 +35,7 @@ function SuggestionGroup({
           {items.map(({ fac, why }) => (
             <li key={fac.id}>
               <button type="button" className="suggestion" title={why} onClick={() => onAdd(fac.id)}>
-                + {fac.name} <span className="num muted">{fmtInt(fac.asns.length)}</span>
+                + {fac.name} <span className="num muted">{fmtInt(fac.net_count)}</span>
               </button>
               <span className="sr-only"> ({why})</span>
             </li>
@@ -53,7 +53,7 @@ export function FacPicker({
   selected,
   onChange,
 }: {
-  facs: FacEntry[]
+  facs: FacIndexEntry[]
   /** The selected IXs: their facilities are offered as suggestions. */
   ixs?: IxDetail[]
   selected: number[]
@@ -125,7 +125,7 @@ export function FacPicker({
                 <span className="muted">
                   <Stated value={f.city} />, <Stated value={f.country} /> · <Stated value={f.org} />
                 </span>
-                <span className="num muted">{countOf(f.asns.length, 'network', 'networks')}</span>
+                <span className="num muted">{countOf(f.net_count, 'network', 'networks')}</span>
               </button>
             </li>
           ))}
@@ -141,7 +141,7 @@ export function FacPicker({
               <li key={id} className="chip">
                 <span className="fac-slot">{facSlot(i)}</span>
                 {f ? <ExtLink href={pdbFacUrl(id)}>{name}</ExtLink> : <span>{name}</span>}
-                {f && <span className="num muted">{countOf(f.asns.length, 'network', 'networks')}</span>}
+                {f && <span className="num muted">{countOf(f.net_count, 'network', 'networks')}</span>}
                 <button
                   type="button"
                   className="chip-x"

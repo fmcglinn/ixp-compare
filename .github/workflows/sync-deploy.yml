@@ -79,6 +79,20 @@ jobs:
           make test-sync
           uv run --project sync --locked python -I sync/export.py --db .pdb/peeringdb.sqlite3 --out web/public/data
 
+      # The site and anyone else reading these files rely on their shape. A file that does not
+      # match the published schema stops the run here, before anything is built or uploaded.
+      - name: Check the export against its schema
+        run: uv run --project sync --locked --group dev python -I sync/validate.py --dir web/public/data
+
+      # A daily record of how large the export is. It reports only.
+      - name: Report export sizes
+        run: |
+          {
+            echo "## Export sizes"
+            echo
+            python3 -I sync/sizes.py --dir web/public/data --markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"

@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """Export a local PeeringDB SQLite (django_peeringdb schema) to static JSON for the web app.
 
-Output (see web/src/data/types.ts for the contract):
-  <out>/index.json       IX list for search and the picker
-  <out>/nets.json        per-ASN network info and the IXs it is on
-  <out>/ix/<id>.json     per-IX detail, members, prefixes and facilities
-  <out>/facs.json        every facility and the ASNs of the networks that list it
-  <out>/meta.json        export time and data freshness
+Output, all under <out>/v1/. The contract is the JSON Schema in schema/v1/, which is copied into
+the export. validate.py checks every file against it. web/src/data/types.ts mirrors it by hand.
+  meta.json               export time and data freshness
+  ix/index.json           IX list for search and the picker
+  ix/<id>.json            per-IX detail, members, prefixes, facilities, and its members' network info
+  fac/index.json          every facility, with how many networks list it
+  fac/<id>.json           one facility, the ASNs of the networks that list it, and their network info.
+                          A facility no network lists has no file: its index entry says all there is
+  net/bucket/<n>.json     every network by ASN, with the IXs it is on; n is the ASN modulo 256
+  net/membership.json     ASN -> the IXs it is on, for networks on at least one
+  schema/*.schema.json    the JSON Schema for each kind of file above
 
-Rules: values are copied from PeeringDB as-is. Empty strings become null.
-Nothing is merged, guessed or derived beyond counting.
+A file holds what one selection needs, so the site never downloads every network to show a few.
+That is why network info is repeated in each IX and facility file that names the network.
+
+Rules: values are copied from PeeringDB as-is, under PeeringDB's own field names. Empty strings
+become null. Nothing is merged, guessed or derived beyond counting.
 Rows with status 'deleted' are excluded. netixlan rows with status
-'not-operational' are kept, with op=false.
+'not-operational' are kept, and carry their status.
 
 Usage: python3 -I export.py --db peeringdb.sqlite3 --out ../web/public/data
 """
@@ -29,6 +37,16 @@ from pathlib import Path
 
 LIVE = ("ok",)
 NETIXLAN_LIVE = ("ok", "not-operational")
+
+# The layout version. It is the directory the export is written under and meta.format_version.
+# A change that breaks a consumer of these files needs a new one, written beside the old.
+FORMAT_VERSION = 1
+FORMAT_DIR = f"v{FORMAT_VERSION}"
+SCHEMA_DIR = Path(__file__).resolve().parent / "schema" / FORMAT_DIR
+
+# Networks are split across this many files by ASN modulo, so one network can be looked up
+# without downloading them all. Part of the contract: a consumer computes the file from the ASN.
+BUCKETS = 256
 
 
 def s(v):
@@ -128,10 +146,11 @@ def build(conn: sqlite3.Connection) -> dict:
             {
                 "asn": r["asn"],
                 "speed": r["speed"],
-                "v4": s(r["ipaddr4"]),
-                "v6": s(r["ipaddr6"]),
-                "rs": bool(r["is_rs_peer"]),
-                "op": bool(r["operational"]) and r["status"] == "ok",
+                "ipaddr4": s(r["ipaddr4"]),
+                "ipaddr6": s(r["ipaddr6"]),
+                "is_rs_peer": bool(r["is_rs_peer"]),
+                "operational": bool(r["operational"]),
+                "status": r["status"],
             }
         )
         net_ixs[r["asn"]].add(ix_id)
@@ -150,28 +169,45 @@ def build(conn: sqlite3.Connection) -> dict:
         netfac_count += 1
         fac_asns[r["fac_id"]].add(asn)
 
-    # Every live facility, including one no network lists, so a search for it finds it.
-    facs_out = [
-        {**fac_entry(f), "asns": sorted(fac_asns.get(fac_id, ()))} for fac_id, f in sorted(facs.items())
-    ]
-
     def types_of(n) -> list[str]:
         raw = s(n["info_types"])
         if raw is None:
             return []
         return [t for t in (x.strip() for x in raw.split(",")) if t]
 
-    nets_out = {
-        str(asn): {
-            "n": s(n["name"]),
-            "t": types_of(n),
-            "p": s(n["policy_general"]),
-            "s": s(n["info_scope"]),
-            "tr": s(n["info_traffic"]),
-            "ix": sorted(net_ixs.get(asn, ())),
+    def net_info(n) -> dict:
+        return {
+            "name": s(n["name"]),
+            "info_types": types_of(n),
+            "policy_general": s(n["policy_general"]),
+            "info_scope": s(n["info_scope"]),
+            "info_traffic": s(n["info_traffic"]),
         }
-        for asn, n in sorted(nets.items())
-    }
+
+    def networks_for(asns) -> dict:
+        """Network info for these ASNs, keyed by ASN. One with no live network row gets no entry."""
+        return {str(asn): net_info(nets[asn]) for asn in sorted(set(asns)) if asn in nets}
+
+    # The index has every live facility, including one no network lists, so a search for it finds
+    # it. Only a facility with networks gets a file of its own: for the rest the file would repeat
+    # the index entry and add two empty lists, and they are about a fifth of all facilities.
+    fac_index = []
+    fac_details = {}
+    for fac_id, f in sorted(facs.items()):
+        asns = sorted(fac_asns.get(fac_id, ()))
+        fac_index.append({**fac_entry(f), "net_count": len(asns)})
+        if asns:
+            fac_details[fac_id] = {**fac_entry(f), "asns": asns, "networks": networks_for(asns)}
+
+    # Every bucket is written, even an empty one, so looking up an ASN PeeringDB does not have
+    # finds its file and no entry, not a missing file.
+    buckets: dict[int, dict] = {i: {} for i in range(BUCKETS)}
+    membership = {}
+    for asn, n in sorted(nets.items()):
+        ix_ids = sorted(net_ixs.get(asn, ()))
+        buckets[asn % BUCKETS][str(asn)] = {**net_info(n), "ix_ids": ix_ids}
+        if ix_ids:
+            membership[str(asn)] = ix_ids
 
     index = []
     details = {}
@@ -185,7 +221,7 @@ def build(conn: sqlite3.Connection) -> dict:
                 "name_long": s(r["name_long"]),
                 "city": s(r["city"]),
                 "country": s(r["country"]),
-                "region": s(r["region_continent"]),
+                "region_continent": s(r["region_continent"]),
                 "campus_ids": sorted({f["campus_id"] for f in facs_for if f["campus_id"]}),
                 "net_count": len({m["asn"] for m in mem}),
             }
@@ -196,7 +232,7 @@ def build(conn: sqlite3.Connection) -> dict:
             "name_long": s(r["name_long"]),
             "city": s(r["city"]),
             "country": s(r["country"]),
-            "region": s(r["region_continent"]),
+            "region_continent": s(r["region_continent"]),
             "media": s(r["media"]),
             "website": s(r["website"]),
             "url_stats": s(r["url_stats"]),
@@ -223,6 +259,7 @@ def build(conn: sqlite3.Connection) -> dict:
             "prefixes": prefixes.get(ix_id, []),
             "facilities": facs_for,
             "members": mem,
+            "networks": networks_for(m["asn"] for m in mem),
         }
 
     data_updated = q(
@@ -234,6 +271,7 @@ def build(conn: sqlite3.Connection) -> dict:
     ).fetchone()[0]
 
     meta = {
+        "format_version": FORMAT_VERSION,
         "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "data_updated": str(data_updated) if data_updated else None,
         "counts": {
@@ -244,7 +282,15 @@ def build(conn: sqlite3.Connection) -> dict:
             "netfac": netfac_count,
         },
     }
-    return {"index": index, "nets": nets_out, "facs": facs_out, "details": details, "meta": meta}
+    return {
+        "meta": meta,
+        "ix_index": index,
+        "ix": details,
+        "fac_index": fac_index,
+        "fac": fac_details,
+        "buckets": buckets,
+        "membership": membership,
+    }
 
 
 def dump(path: Path, obj) -> None:
@@ -252,16 +298,24 @@ def dump(path: Path, obj) -> None:
 
 
 def write(out: Path, data: dict) -> None:
+    """Build the whole export beside `out`, then put it in place. Whatever `out` held is removed."""
     tmp = out.with_name(out.name + ".tmp")
     if tmp.exists():
         shutil.rmtree(tmp)
-    (tmp / "ix").mkdir(parents=True)
-    dump(tmp / "index.json", data["index"])
-    dump(tmp / "nets.json", data["nets"])
-    dump(tmp / "facs.json", data["facs"])
-    dump(tmp / "meta.json", data["meta"])
-    for ix_id, d in data["details"].items():
-        dump(tmp / "ix" / f"{ix_id}.json", d)
+    root = tmp / FORMAT_DIR
+    for sub in ("ix", "fac", "net/bucket"):
+        (root / sub).mkdir(parents=True)
+    dump(root / "meta.json", data["meta"])
+    dump(root / "ix" / "index.json", data["ix_index"])
+    for ix_id, d in data["ix"].items():
+        dump(root / "ix" / f"{ix_id}.json", d)
+    dump(root / "fac" / "index.json", data["fac_index"])
+    for fac_id, d in data["fac"].items():
+        dump(root / "fac" / f"{fac_id}.json", d)
+    for n, bucket in data["buckets"].items():
+        dump(root / "net" / "bucket" / f"{n}.json", bucket)
+    dump(root / "net" / "membership.json", data["membership"])
+    shutil.copytree(SCHEMA_DIR, root / "schema")
     if out.exists():
         shutil.rmtree(out)
     tmp.rename(out)

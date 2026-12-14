@@ -6,7 +6,7 @@ import { OverlapTab } from './OverlapTab'
 
 const a = makeIx(1, [port(65001), port(65002)])
 const b = makeIx(2, [port(65001), port(65003)])
-const nets = { status: 'ok' as const, value: { '65001': net([1, 2]), '65002': net([1]), '65003': net([2]) } }
+const nets = { '65001': net(), '65002': net(), '65003': net() }
 
 describe('heat', () => {
   test('shade scales with the row %, capped at 60% ink; none for n/a', () => {

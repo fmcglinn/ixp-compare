@@ -16,7 +16,7 @@ import {
   type PaginationState,
   type SortingState,
 } from '@tanstack/react-table'
-import type { IxDetail, NetsFile } from '../data/types'
+import type { IxDetail, Networks } from '../data/types'
 import type { CsvCell } from '../lib/csv'
 import { fmtInt, fmtSpeed } from '../lib/format'
 import { fieldKeys, NOT_STATED } from '../lib/metrics'
@@ -36,10 +36,9 @@ const features = tableFeatures({
 
 export interface PresenceData {
   asn: number
-  /** null while nets.json is loading. */
-  name: string | null
-  type: string | null
-  policy: string | null
+  name: string
+  type: string
+  policy: string
   presentCount: number
   perIx: Map<number, IxPresence | null>
 }
@@ -106,13 +105,12 @@ function buildColumns(
       cell: (c) => <AsnLink asn={c.getValue()} />,
       meta: { numeric: true, pin: 'pin-asn' },
     }),
-    helper.accessor((r) => r.name ?? '', {
+    helper.accessor((r) => r.name, {
       id: 'name',
       header: 'Name',
       sortFn: 'text',
       cell: (c) => {
         const r = c.row.original
-        if (r.name === null) return <span className="muted">Loading…</span>
         return ixCells === 'panel' ? (
           <PeerDetail asn={r.asn} name={r.name} ixs={ixs} ords={ords} perIx={r.perIx} />
         ) : (
@@ -152,13 +150,13 @@ function buildColumns(
     ),
     ...(netDetails
       ? [
-          helper.accessor((r) => r.type ?? '', {
+          helper.accessor((r) => r.type, {
             id: 'type',
             header: 'Type',
             sortFn: 'text',
             cell: (c) => cellText(c.row.original.type),
           }),
-          helper.accessor((r) => r.policy ?? '', {
+          helper.accessor((r) => r.policy, {
             id: 'policy',
             header: 'Policy',
             sortFn: 'text',
@@ -187,19 +185,18 @@ function buildColumns(
   ]
 }
 
-function cellText(v: string | null) {
-  if (v === null) return <span className="muted">Loading…</span>
+function cellText(v: string) {
   return v === NOT_STATED ? <NotStated /> : v
 }
 
-function toPresenceData(rows: PresenceRow[], nets: NetsFile | null): PresenceData[] {
+function toPresenceData(rows: PresenceRow[], nets: Networks): PresenceData[] {
   return rows.map((r) => {
-    const info = nets?.[String(r.asn)]
+    const info = nets[String(r.asn)]
     return {
       asn: r.asn,
-      name: nets ? (info?.n ?? NOT_STATED) : null,
-      type: nets ? fieldKeys(info, 't').join(', ') : null,
-      policy: nets ? fieldKeys(info, 'p')[0] : null,
+      name: info?.name ?? NOT_STATED,
+      type: fieldKeys(info, 'info_types').join(', '),
+      policy: fieldKeys(info, 'policy_general')[0],
       presentCount: r.presentCount,
       perIx: r.perIx,
     }
@@ -209,7 +206,7 @@ function toPresenceData(rows: PresenceRow[], nets: NetsFile | null): PresenceDat
 function applyFilters(data: PresenceData[], text: string, f: PresenceFilter, targets: Target[]): PresenceData[] {
   const q = text.trim().toLowerCase().replace(/^as(?=\d)/, '')
   let out = data
-  if (q) out = out.filter((r) => String(r.asn).includes(q) || (r.name ?? '').toLowerCase().includes(q))
+  if (q) out = out.filter((r) => String(r.asn).includes(q) || r.name.toLowerCase().includes(q))
   const at = targets.filter((t) => f.at.has(t.key))
   const notAt = targets.filter((t) => f.notAt.has(t.key))
   if (at.length || notAt.length)
@@ -438,7 +435,7 @@ export function PresenceTable({
 }: {
   ixs: IxDetail[]
   rows: PresenceRow[]
-  nets: NetsFile | null
+  nets: Networks
   /** Extra yes/no columns, also offered in the filter menu and written to the CSV. */
   sets?: AsnSet[]
   /** Section heading. Defaults to the member count. */
@@ -656,7 +653,7 @@ export function PresenceTable({
               <tr key={row.id}>
                 {row.getAllCells().map((cell) => {
                   const cls = cellClass(cell.column.columnDef.meta)
-                  const pinnedName = cell.column.id === 'name' ? cell.row.original.name ?? undefined : undefined
+                  const pinnedName = cell.column.id === 'name' ? cell.row.original.name : undefined
                   return (
                     <td key={cell.id} className={cls} title={pinnedName}>
                       <table.FlexRender cell={cell} />

@@ -1,8 +1,9 @@
-// Fetching the static JSON export. index.json and meta.json are loaded at start;
-// ix/<id>.json on demand; nets.json (~4 MB) and facs.json (~1 MB) only when a tab needs them.
-// Each request is cached as a promise; a failed request is evicted so it can be retried.
+// Fetching the static JSON export under data/v1/. ix/index.json and meta.json are loaded at start.
+// Everything else is fetched only for what is on screen: ix/<id>.json per selected IX, and
+// fac/index.json, fac/<id>.json, net/membership.json and net/bucket/<n>.json only on the tabs that
+// use them. Each request is cached as a promise; a failed request is evicted so it can be retried.
 import { useEffect, useMemo, useState } from 'react'
-import type { FacsFile, IxDetail, IxIndexEntry, MetaFile, NetsFile } from './types'
+import type { FacDetail, FacIndexEntry, IxDetail, IxIndexEntry, Membership, MetaFile, NetBucket } from './types'
 
 export class FetchError extends Error {
   readonly url: string
@@ -12,7 +13,7 @@ export class FetchError extends Error {
   }
 }
 
-const dataUrl = (path: string) => `${import.meta.env.BASE_URL}data/${path}`
+const dataUrl = (path: string) => `${import.meta.env.BASE_URL}data/v1/${path}`
 
 async function fetchJson<T>(path: string): Promise<T> {
   const url = dataUrl(path)
@@ -42,11 +43,27 @@ function cached<T>(path: string): Promise<T> {
   return p
 }
 
-export const loadIndex = () => cached<IxIndexEntry[]>('index.json')
+/** Every network is in exactly one bucket file: the one numbered ASN modulo 256. */
+export const NET_BUCKETS = 256
+
+export const loadIndex = () => cached<IxIndexEntry[]>('ix/index.json')
 export const loadMeta = () => cached<MetaFile>('meta.json')
-export const loadNets = () => cached<NetsFile>('nets.json')
-export const loadFacs = () => cached<FacsFile>('facs.json')
 export const loadIx = (id: number) => cached<IxDetail>(`ix/${id}.json`)
+export const loadFacIndex = () => cached<FacIndexEntry[]>('fac/index.json')
+/**
+ * One facility with its networks. A facility no network lists has no file of its own: its index
+ * entry, with a net_count of 0, is all there is, so its record is built from that. The index is
+ * cached, and the tab that shows facilities needs it before it can show anything.
+ */
+export async function loadFac(id: number): Promise<FacDetail> {
+  const entry = (await loadFacIndex()).find((f) => f.id === id)
+  if (entry?.net_count !== 0) return cached<FacDetail>(`fac/${id}.json`)
+  const { id: facId, name, city, country, campus_id, campus, org } = entry
+  return { id: facId, name, city, country, campus_id, campus, org, asns: [], networks: {} }
+}
+export const loadMembership = () => cached<Membership>('net/membership.json')
+/** The bucket that holds `asn`'s network record, if PeeringDB has one. */
+export const loadNetBucket = (asn: number) => cached<NetBucket>(`net/bucket/${asn % NET_BUCKETS}.json`)
 
 /** Test hook: forget every cached request. */
 export function clearDataCache(): void {
@@ -80,21 +97,24 @@ export function useResource<T>(load: () => Promise<T>, enabled = true): Resource
   return state
 }
 
-export interface IxDetailsState {
-  /** Loaded details, in the order of the requested ids (missing ones skipped). */
-  ixs: IxDetail[]
+export interface DetailsState<T> {
+  /** What has loaded, in the order of the requested ids (missing ones skipped). */
+  items: T[]
   loading: number[]
   errors: { id: number; error: string }[]
 }
 
-/** Fetch ix/<id>.json for each id (cached); results keep the order of `ids`. */
-export function useIxDetails(ids: number[]): IxDetailsState {
-  const [results, setResults] = useState<Map<number, Resource<IxDetail>>>(new Map())
+/**
+ * Load one record per id with `load` (cached); results keep the order of `ids`. `load` must be
+ * stable between renders, such as one of the loaders above.
+ */
+export function useDetails<T>(ids: number[], load: (id: number) => Promise<T>): DetailsState<T> {
+  const [results, setResults] = useState<Map<number, Resource<T>>>(new Map())
   const key = ids.join(',')
   useEffect(() => {
     let live = true
     for (const id of key ? key.split(',').map(Number) : []) {
-      loadIx(id).then(
+      load(id).then(
         (value) => live && setResults((m) => new Map(m).set(id, { status: 'ok', value })),
         (e: unknown) =>
           live && setResults((m) => new Map(m).set(id, { status: 'error', error: errorText(e) })),
@@ -103,18 +123,24 @@ export function useIxDetails(ids: number[]): IxDetailsState {
     return () => {
       live = false
     }
-  }, [key])
+  }, [key, load])
   // Memoised on the id list and results so consumers get stable arrays between renders.
   return useMemo(() => {
-    const ixs: IxDetail[] = []
+    const items: T[] = []
     const loading: number[] = []
     const errors: { id: number; error: string }[] = []
     for (const id of key ? key.split(',').map(Number) : []) {
       const r = results.get(id)
-      if (r?.status === 'ok') ixs.push(r.value)
+      if (r?.status === 'ok') items.push(r.value)
       else if (r?.status === 'error') errors.push({ id, error: r.error })
       else loading.push(id)
     }
-    return { ixs, loading, errors }
+    return { items, loading, errors }
   }, [key, results])
 }
+
+/** ix/<id>.json for each IX id. */
+export const useIxDetails = (ids: number[]) => useDetails(ids, loadIx)
+
+/** Each facility with its networks: fac/<id>.json, or the index entry for one with no networks. */
+export const useFacDetails = (ids: number[]) => useDetails(ids, loadFac)
