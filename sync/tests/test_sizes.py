@@ -121,6 +121,8 @@ def test_render_plain_and_markdown(tmp_path):
     md = sizes.render(r, markdown=True)
     assert "| Kind | Files | Raw | Gzip | Largest file (gzip) |" in md
     assert "|---|---|---|---|---|" in md
+    # <n> bare in Markdown is an HTML tag, which a renderer drops.
+    assert "| `ix/<n>.json` | 1 |" in md and "| Whole export | 1 |" in md
 
 
 def test_main_reports_and_rejects_a_missing_directory(tmp_path, capsys):

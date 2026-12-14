@@ -174,12 +174,17 @@ def tables(after: Report, before: Report | None = None) -> list[tuple[str, list[
     ]
 
 
+def _md(cell: str) -> str:
+    """A kind name as code: left bare, the <n> in it would be read as an HTML tag and dropped."""
+    return f"`{cell}`" if NUMBERED in cell or cell.endswith((".json", "/*")) else cell
+
+
 def render(after: Report, before: Report | None = None, markdown: bool = False) -> str:
     out: list[str] = []
     for title, header, rows in tables(after, before):
         if markdown:
             out += [f"### {title}", "", "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
-            out += ["| " + " | ".join(r) + " |" for r in rows]
+            out += ["| " + " | ".join(map(_md, r)) + " |" for r in rows]
         else:
             widths = [max(len(x[i]) for x in [header, *rows]) for i in range(len(header))]
             line = lambda r: "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip()  # noqa: E731

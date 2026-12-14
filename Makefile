@@ -49,6 +49,7 @@ sizes:           ## size of web/public/data by kind of file, raw and gzipped
 # checked out, so the working tree is left alone.
 sizes-diff:      ## export sizes before and after: REF's exporter against the working tree's (REF=<git ref>)
 	@test -n "$(REF)" || { echo "usage: make sizes-diff REF=<git ref>" >&2; exit 2; }
+	@git rev-parse --verify --quiet "$(REF)^{commit}" >/dev/null || { echo "not a commit: $(REF)" >&2; exit 2; }
 	@set -eu; tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
 	mkdir "$$tmp/ref"; git archive "$(REF)" sync | tar -x -C "$$tmp/ref"; \
 	$(PY) python -I "$$tmp/ref/sync/export.py" --db data/peeringdb.sqlite3 --out "$$tmp/before" >/dev/null; \
