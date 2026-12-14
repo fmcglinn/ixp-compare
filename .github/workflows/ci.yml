@@ -38,6 +38,55 @@ jobs:
       - name: Test exporter
         run: make test-sync
 
+  # Size of the export before and after this pull request. Both exporters read the same cached
+  # database, so the difference is the code change and not PeeringDB's daily growth. The table
+  # goes in the job summary, because this workflow's token cannot write a comment. It reports
+  # only: no size fails it.
+  sizes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The base branch's exporter, to produce the "before".
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: sync/.python-version
+
+      # The newest database the daily sync saved, which holds public data only. The key never
+      # matches exactly, so the newest entry with the prefix is taken. Restore only: this job
+      # never saves a cache.
+      - name: Restore PeeringDB SQLite
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .pdb/peeringdb.sqlite3
+          key: pdb-public-pull-request
+          restore-keys: pdb-public-
+
+      # The exporters and the report use the standard library only, so nothing is installed.
+      - name: Compare export sizes
+        run: |
+          if [ ! -f .pdb/peeringdb.sqlite3 ]; then
+            echo "::notice::No cached PeeringDB database to measure against. Size comparison skipped."
+            echo "Size comparison skipped: no cached PeeringDB database was found." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 -I base/sync/export.py --db .pdb/peeringdb.sqlite3 --out "$RUNNER_TEMP/export-before"
+          python3 -I sync/export.py --db .pdb/peeringdb.sqlite3 --out "$RUNNER_TEMP/export-after"
+          {
+            echo "## Export sizes"
+            echo
+            python3 -I sync/sizes.py --dir "$RUNNER_TEMP/export-after" --compare "$RUNNER_TEMP/export-before" --markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
