@@ -1,0 +1,12 @@
+# Optional: `pre-commit install` runs these before each commit. Local hooks only, so nothing is
+# fetched from a hook repository. Each hook runs a make target, which is what CI runs too, with
+# the same pinned tool.
+repos:
+  - repo: local
+    hooks:
+      - id: check-json
+        name: check-json
+        entry: make lint-json
+        language: system
+        pass_filenames: false
+        files: \.json$
