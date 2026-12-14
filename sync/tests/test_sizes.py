@@ -40,20 +40,25 @@ def test_measure_groups_by_kind_and_totals(tmp_path):
     assert r.total.gz == gz(a) + gz(b) + gz(idx)
 
 
-def test_scenarios_need_every_file_they_add_up(tmp_path):
+OVERLAP = "Overlap of the three largest IXs"
+MY_ASN = "My ASN: looking one network up"
+FAC_PEERS = "Facility peers: the two largest facilities"
+
+
+def test_views_need_every_file_they_add_up(tmp_path):
     files = {f"v1/ix/{i}.json": bytes([65 + i]) * (100 * i) for i in range(1, 5)}
     r = sizes.measure(tree(tmp_path / "a", files))
     top3 = sorted((gz(d) for d in files.values()), reverse=True)[:3]
-    assert r.scenarios["Three largest IX files"] == sum(top3)
+    assert r.scenarios[OVERLAP] == sum(top3)
     # No membership map, buckets or facility files in this tree.
-    assert r.scenarios["My ASN: membership map and the largest bucket"] is None
-    assert r.scenarios["Facility peers: index and the two largest facility files"] is None
+    assert r.scenarios[MY_ASN] is None
+    assert r.scenarios[FAC_PEERS] is None
 
     two = sizes.measure(tree(tmp_path / "b", {"ix/1.json": b"x", "ix/2.json": b"y"}))
-    assert two.scenarios["Three largest IX files"] is None
+    assert two.scenarios[OVERLAP] is None
 
 
-def test_scenarios_for_the_asn_and_facility_views(tmp_path):
+def test_views_for_the_asn_and_facility_tabs(tmp_path):
     files = {
         "v1/net/membership.json": b"m" * 900,
         "v1/net/bucket/0.json": b"0" * 100,
@@ -67,13 +72,28 @@ def test_scenarios_for_the_asn_and_facility_views(tmp_path):
     }
     r = sizes.measure(tree(tmp_path, files))
     g = {k: gz(v) for k, v in files.items()}
-    assert r.scenarios["My ASN: membership map and the largest bucket"] == (
+    assert r.scenarios[MY_ASN] == (
         g["v1/net/membership.json"] + max(g["v1/net/bucket/0.json"], g["v1/net/bucket/1.json"])
     )
-    assert r.scenarios["Facility peers: index and the two largest facility files"] == g[
-        "v1/fac/index.json"
-    ] + sum(sorted((g[f"v1/fac/{i}.json"] for i in (1, 2, 3)), reverse=True)[:2])
-    assert r.scenarios["Three largest IX files"] is None
+    assert r.scenarios[FAC_PEERS] == g["v1/fac/index.json"] + sum(
+        sorted((g[f"v1/fac/{i}.json"] for i in (1, 2, 3)), reverse=True)[:2]
+    )
+    assert r.scenarios[OVERLAP] is None
+
+
+def test_views_charge_an_export_for_its_whole_network_and_facility_files(tmp_path):
+    files = {
+        "nets.json": b"n" * 50000,
+        "facs.json": b"f" * 20000,
+        "ix/1.json": b"a" * 100,
+        "ix/2.json": b"b" * 200,
+        "ix/3.json": b"c" * 300,
+    }
+    r = sizes.measure(tree(tmp_path, files))
+    g = {k: gz(v) for k, v in files.items()}
+    assert r.scenarios[OVERLAP] == g["nets.json"] + g["ix/1.json"] + g["ix/2.json"] + g["ix/3.json"]
+    assert r.scenarios[MY_ASN] == g["nets.json"]
+    assert r.scenarios[FAC_PEERS] == g["facs.json"] + g["nets.json"]
 
 
 def test_change_wording():

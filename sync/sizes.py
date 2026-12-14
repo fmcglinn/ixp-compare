@@ -6,8 +6,8 @@ are both ix/<n>.json. Nothing here knows the layout, so two exports written by d
 versions of export.py can be compared: a kind that exists on one side only is shown as such.
 
 Sizes are the bytes on disk (raw) and the bytes after gzip level 9, each file compressed on its
-own, which is how a browser receives it. The scenarios add up the gzip sizes of the files one
-view of the site downloads. A scenario shows n/a when the export has no such files.
+own, which is how a browser receives it. The views add up the gzip sizes of the files one view
+of the site downloads. A view shows n/a when the export has no such files.
 
 It only reports. It never fails because of a size.
 
@@ -72,19 +72,36 @@ def _sum(*groups: list[int] | None) -> int | None:
     return None if any(g is None for g in groups) else sum(sum(g) for g in groups)
 
 
+PER_IX = f"ix/{NUMBERED}.json"
+PER_FAC = f"fac/{NUMBERED}.json"
+BUCKET = f"net/bucket/{NUMBERED}.json"
+
+# What one view of the site downloads: (kind, how many of its largest files). A view lists more
+# than one way to be served, and the first whose files all exist is the one measured. The later
+# ways are for an export that keeps every network, or every facility, in one file: a view that
+# shows network names downloads that whole file, and leaving it out would understate the view.
+VIEWS: dict[str, list[list[tuple[str, int]]]] = {
+    "Overlap of the three largest IXs": [
+        [(PER_IX, 3), ("nets.json", 1)],
+        [(PER_IX, 3)],
+    ],
+    "My ASN: looking one network up": [
+        [("net/membership.json", 1), (BUCKET, 1)],
+        [("nets.json", 1)],
+    ],
+    "Facility peers: the two largest facilities": [
+        [("fac/index.json", 1), (PER_FAC, 2)],
+        [("facs.json", 1), ("nets.json", 1)],
+    ],
+}
+
+
 def scenarios_of(kinds: dict[str, Stat]) -> dict[str, int | None]:
-    per_ix = f"ix/{NUMBERED}.json"
-    per_fac = f"fac/{NUMBERED}.json"
-    bucket = f"net/bucket/{NUMBERED}.json"
-    return {
-        "Three largest IX files": _sum(_top(kinds, per_ix, 3)),
-        "My ASN: membership map and the largest bucket": _sum(
-            _top(kinds, "net/membership.json", 1), _top(kinds, bucket, 1)
-        ),
-        "Facility peers: index and the two largest facility files": _sum(
-            _top(kinds, "fac/index.json", 1), _top(kinds, per_fac, 2)
-        ),
-    }
+    out: dict[str, int | None] = {}
+    for name, ways in VIEWS.items():
+        sums = (_sum(*(_top(kinds, kind, n) for kind, n in way)) for way in ways)
+        out[name] = next((v for v in sums if v is not None), None)
+    return out
 
 
 def measure(root: Path) -> Report:
