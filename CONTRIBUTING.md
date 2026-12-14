@@ -25,7 +25,7 @@ or a secret.
 | `web/public/_headers` | Response headers for the deployed site, including the Content-Security-Policy |
 | `Makefile` | Setup, tests and checks; CI runs the same targets |
 | `ci/` | Pinned tools for the workflows, with file hashes: uv, and the JSON syntax check (`make lint-json`) |
-| `.pre-commit-config.yaml` | Optional local hooks that run the same checks before a commit |
+| `.pre-commit-config.yaml` | Optional local hook that runs `make lint-json` before a commit |
 | `wrangler.jsonc` | Cloudflare config: static assets from `web/dist`, no Worker script |
 | `.github/workflows/` | `ci.yml` on pull requests; `sync-deploy.yml` daily sync, build and deploy |
 

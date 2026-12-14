@@ -35,17 +35,20 @@ lint:            ## oxlint on the web app
 # check-json runs from its own environment in ci/.venv, built from ci/lint-requirements.txt with
 # every file's hash checked and wheels only. Building it again when it is already there costs
 # nothing. The two tsconfig files are left out: TypeScript reads them as JSON with comments,
-# and they have comments.
+# and they have comments. With no file to check the target fails: a check that ran on nothing
+# should not pass.
 LINT_ENV := ci/.venv
-lint-json:       ## syntax check of every tracked JSON file (check-json)
+JSON_FILES := '*.json' ':!web/tsconfig.app.json' ':!web/tsconfig.node.json'
+lint-json:       ## syntax check of the tracked JSON files, bar two tsconfig files with comments
 	@uv venv --quiet --allow-existing --python "$$(cat sync/.python-version)" $(LINT_ENV)
 	@uv pip install --quiet --python $(LINT_ENV) --require-hashes --only-binary :all: -r ci/lint-requirements.txt
-	git ls-files -z '*.json' ':!web/tsconfig.app.json' ':!web/tsconfig.node.json' | xargs -0 -r $(LINT_ENV)/bin/check-json
+	@git ls-files $(JSON_FILES) | grep -q . || { echo "lint-json: found no JSON file to check" >&2; exit 1; }
+	git ls-files -z $(JSON_FILES) | xargs -0 -r $(LINT_ENV)/bin/check-json
 
 build:           ## type-check and build the site into web/dist
 	cd web && npm run build
 
-check:           ## everything CI runs on a pull request: tests, lint, build
+check:           ## everything CI runs on a pull request: tests, lint, JSON syntax, build
 check: test lint lint-json build
 
 sync:            ## pull PeeringDB into data/ and export web/public/data (first run takes about 4 minutes)
